@@ -21,3 +21,9 @@
 
 - **EX-001 / RNG-001, RNG-003:** Kullanıcının çizdiği AVAX RL `8,113`, OKX 1H verisinde 30 Ekim 2026 01:00 UTC mumunun low değeridir. Önceki mumun low değeri `7,986` olduğundan `8,113` iki önceki mumla tanımlanan swing low değildir. Motorun en yakın adayında RL `8,127`. Bunun çizim yorumu, eksik istisna veya farklı veri olup olmadığı kullanıcıyla çözülecek; kod sessizce değiştirilmedi.
 - **EX-007 / RNG-003:** AAVE çiziminde RL `86,46`; indirilen OKX 1H mumlarında aynı fitil fiyatı bulunmadı. Yakın seviyelerde `86,40`, `86,41` ve `86,52` low değerleri var. Grafik çizgisinin manuel yaklaşık seviyesi, farklı veri veya farklı temas yorumu olup olmadığı açık. Motorun RH `94,44` ile eşleşen en yakın tamamlanmış adayı RL `87,17` üretiyor; bu da ayrı inceleme gerektiriyor.
+
+## 2026-12-18 — Uzaktan erişim: GitHub Pages’te salt okunur statik sayfa
+
+- Uzaktan erişim: PC kapalıyken de okuma için GitHub Pages’te salt okunur statik sayfa (Actions cron 15 dk, public repo, `heartbeat` dalı 60 gün kuralına karşı); Tailscale/Funnel ve yerel tünel yaklaşımları bu ihtiyaç için reddedildi (18.12.2026).
+- Sayfa `range_detector/site.py` ve `scripts/build_site.py` ile tek dosyalık HTML + `data.json` üretir; yalnızca geçerli (sona ermemiş) range’ler ve son 240 mum listelenir. Geri bildirim ve kaçırılan range formları bulut sayfasında yoktur, yalnızca yerel panelde kalır.
+- Kapsam sınırı değişmedi: sayfa yalnızca range tespiti gösterir; emir, sinyal veya hesap erişimi yoktur.

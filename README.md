@@ -39,3 +39,10 @@ Veriler ve olay geçmişi `data/range_detector.sqlite3`, tarayıcı çıktısı 
 ## Sınırlar
 
 İlk tarama 60 günlük geçmişi kapsar; daha önce başlamış ve hâlâ geçerli olabilecek bir range görünmeyebilir. Bu süre **range’in geçerlilik süresi değildir**. Swing için sağda iki kapanmış 1H mum gerektiğinden tespit, son kurucu swing mumunun zamanından en az iki saat sonra bilinebilir. Açık mumdan geçici tespit gösterilmez. OHLCV kesintisi veya değişen borsa verisi varsa tarayıcı hata durumunu gösterir; kayıtlı tespitler yeniymiş gibi sunulmaz.
+
+## Bulut sayfası (salt okunur)
+
+- Adres: `https://<OWNER>.github.io/range-detector/` (`<OWNER>` GitHub kullanıcı adıyla değiştirilir).
+- Veri GitHub Actions ile 15 dakikada bir OKX’ten taranır ve statik sayfaya işlenir; bu bilgisayar kapalıyken de sayfa açılır ve “Son tarama” damgasını günceller. Sayfa, `scripts/build_site.py --out site` ile yerelde de üretilebilir (`site/` git dışıdır).
+- Sayfa **salt okunurdur**: yalnızca geçerli range tablosu, RH/RL/EQ çizgileri ve mum grafiği bulunur. Geri bildirim ve kaçırılan range formları yalnızca yerel paneldedir.
+- Depo public’tir (GitHub Pages ücretsiz planı için); kodda gizli bilgi, API anahtarı veya hesap erişimi yoktur, `data/`, `.venv/` ve secrets git dışında tutulur.
