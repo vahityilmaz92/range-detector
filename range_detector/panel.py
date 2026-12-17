@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -133,6 +134,7 @@ HOVER_TABLE_CSS = """
 .rd-preview{display:none}
 .rd-coin-link:hover .rd-preview{display:block;position:fixed;top:50%;right:24px;transform:translateY(-50%);z-index:9999;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
 .rd-preview svg{display:block}
+.rd-preview-img{display:block;border-radius:6px}
 .rd-preview-note{display:block;font-size:10px;color:#94a3b8;padding:2px 2px 0;text-align:right}
 </style>
 """
@@ -143,17 +145,22 @@ def hover_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
 
     rows: {"label", "href", "preview" (SVG metni), "cells" (metin hücreleri; ilk sütun Piyasa)}.
     Önizleme <a> etiketinin İÇİNDEDİR: pencereye tıklamak da bağlantıyı açar (yeni sekme).
+    SVG, base64 data-URI <img> olarak gömülür: Streamlit'in st.html sanitizer'ı inline
+    <svg> etiketini sildiği için ham SVG kullanılamaz.
     """
     head = "".join(f"<th>{escape(str(col))}</th>" for col in columns)
     body = []
     for row in rows:
+        encoded = base64.b64encode(str(row["preview"]).encode("utf-8")).decode("ascii")
+        preview = (f'<img class="rd-preview-img" alt="" width="420" height="240" '
+                   f'src="data:image/svg+xml;base64,{encoded}">')
         cells = "".join(f'<td class="num">{escape(str(cell))}</td>' if i else f"<td>{escape(str(cell))}</td>"
                         for i, cell in enumerate(row["cells"]))
         body.append(
             '<tr><td class="rd-coin">'
             f'<a class="rd-coin-link" href="{escape(row["href"], quote=True)}" target="_blank" rel="noopener">'
             f'{escape(row["label"])}'
-            f'<span class="rd-preview">{row["preview"]}<span class="rd-preview-note">açmak için tıkla · yeni sekme</span></span>'
+            f'<span class="rd-preview">{preview}<span class="rd-preview-note">açmak için tıkla · yeni sekme</span></span>'
             f'</a></td>{cells}</tr>'
         )
     return (f'<table class="rd-range-table"><thead><tr>{head}</tr></thead>'

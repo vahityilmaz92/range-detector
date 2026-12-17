@@ -141,6 +141,18 @@ class HoverTableTests(unittest.TestCase):
         self.assertNotIn("<b>X&Y</b>", html)
         self.assertIn("Veri gecikmiş", html)
 
+    def test_preview_svg_embedded_as_data_uri_image(self):
+        # st.html sanitizer'i inline <svg> etiketini siler; bu yuzden onizleme base64 <img> olarak gomulur.
+        import base64
+        html = hover_table_html(["Piyasa"], self.rows())
+        marker = "data:image/svg+xml;base64,"
+        self.assertEqual(html.count(marker), 2)
+        start = html.index(marker) + len(marker)
+        end = html.index('"', start)
+        self.assertEqual(base64.b64decode(html[start:end]).decode("utf-8"),
+                         '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+        self.assertNotIn("<svg", html)
+
     def test_css_makes_preview_appear_on_hover_only(self):
         self.assertIn(".rd-preview{display:none}", HOVER_TABLE_CSS.replace(" ", ""))
         self.assertIn(".rd-coin-link:hover .rd-preview", HOVER_TABLE_CSS)
