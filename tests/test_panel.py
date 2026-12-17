@@ -1,3 +1,4 @@
+import base64
 import json
 import unittest
 from datetime import datetime, timezone
@@ -6,22 +7,25 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlparse
 
 from range_detector.panel import (
-    HOVER_TABLE_CSS,
     active_ranges_csv,
     coin_name,
+    empty_state_html,
+    evidence_html,
     feedback_label,
     filter_sort_groups,
     fmt_price,
     group_active_ranges,
-    hover_table_html,
+    hero_html,
     openmarket_url,
     panel_coin_url,
     preview_svg,
     price_summary,
     range_option_label,
     range_position,
+    range_table_html,
     range_width_pct,
     relative_time,
+    stat_cards_html,
     symbol_from_query,
     ts,
 )
@@ -253,39 +257,78 @@ class PreviewSvgTests(unittest.TestCase):
         self.assertIn("&lt;AVAX&amp;Co&gt;", svg)
 
 
-class HoverTableTests(unittest.TestCase):
+class HtmlComponentTests(unittest.TestCase):
+    def test_hero_escapes_text_and_keeps_trusted_chips(self):
+        html = hero_html("Başlık <x>", "Alt & açıklama",
+                         [("<b>Veri güncel</b> · 3/3", "ok"), ("Kural <b>1.0</b>", "")])
+        self.assertIn("Başlık &lt;x&gt;", html)
+        self.assertIn("Alt &amp; açıklama", html)
+        self.assertIn('<span class="rd-chip ok"><b>Veri güncel</b> · 3/3</span>', html)
+        self.assertIn('<span class="rd-chip">Kural <b>1.0</b></span>', html)
+        self.assertEqual(html.count('class="rd-hero"'), 1)
+
+    def test_stat_cards_render_tone_and_sub(self):
+        html = stat_cards_html([
+            {"label": "Güncel veri", "value": "40/40", "sub": "tüm piyasalar güncel"},
+            {"label": "24 saat değişim", "value": "+2.50%", "sub": "24s aralık 1 – 2", "tone": "pos"},
+        ])
+        self.assertEqual(html.count('class="rd-card"'), 2)
+        self.assertIn('<div class="rd-card-value pos">+2.50%</div>', html)
+        self.assertIn('<div class="rd-card-sub">tüm piyasalar güncel</div>', html)
+        self.assertNotIn('class="rd-card-value "', html)
+
+    def test_empty_state_escapes(self):
+        html = empty_state_html("Yok <b>", "Filtreyi & ara")
+        self.assertIn("Yok &lt;b&gt;", html)
+        self.assertIn("Filtreyi &amp; ara", html)
+
+    def test_evidence_html_marks_rules_and_escapes_values(self):
+        html = evidence_html([
+            {"rule": "RNG-005", "label": "Genişlik", "value": "%11.58 <en az %5>"},
+            {"rule": "—", "label": "Sona erme", "value": "Geçerli"},
+        ])
+        self.assertEqual(html.count('class="rd-ev"'), 2)
+        self.assertIn('<span class="rd-rule">RNG-005</span>', html)
+        self.assertIn("%11.58 &lt;en az %5&gt;", html)
+        self.assertEqual(html.count("rd-rule"), 1)
+
+
+class RangeTableTests(unittest.TestCase):
     def rows(self):
         return [
-            {"label": "AVAX", "href": "?symbol=AVAX-USDT-SWAP&view=coin",
+            {"label": "AVAX", "badge": "AV", "href": "?symbol=AVAX-USDT-SWAP&view=coin",
              "preview": '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
-             "cells": ["1", "5.60", "5.10", "10.12.2026 00:00", "12.12.2026 00:00", "17.12.2026 22:00", "Güncel"]},
-            {"label": "<b>X&Y</b>", "href": "?symbol=X-USDT-SWAP&view=coin", "preview": "<svg></svg>",
-             "cells": ["2", "1", "1", "-", "-", "-", "Veri gecikmiş"]},
+             "cells": ["1", "5.6", "5.1", "9.80", "10.12.2026 00:00", "3 sa önce", "Güncel"],
+             "tone": "ok"},
+            {"label": "<b>X&Y</b>", "badge": "&X", "href": "?symbol=X-USDT-SWAP&view=coin",
+             "preview": "<svg></svg>",
+             "cells": ["2", "1", "1", "0.00", "-", "-", "Veri gecikmiş"], "tone": "warn"},
         ]
 
-    def test_table_has_one_row_per_coin_and_hover_anchor(self):
-        html = hover_table_html(["Piyasa", "Range", "RH", "RL", "Başlangıç (TSİ)", "Tespit (TSİ)", "Son veri (TSİ)", "Durum"], self.rows())
-        self.assertEqual(html.count("<tr>") if "<tr>" in html else html.count("<tr"), 3)
+    def test_table_has_one_row_per_coin_hover_anchor_and_pills(self):
+        html = range_table_html(["Piyasa", "Range", "RH", "RL", "Genişlik %", "Başlangıç (TSİ)",
+                                 "Tespit", "Durum"], self.rows())
+        self.assertEqual(html.count("<tr>"), 3)
         self.assertEqual(html.count('target="_blank"'), 2)
         self.assertEqual(html.count('class="rd-preview"'), 2)
+        self.assertEqual(html.count('class="rd-pill ok"'), 1)
+        self.assertEqual(html.count('class="rd-pill warn"'), 1)
+        self.assertIn('<span class="rd-coin-badge">AV</span>', html)
         first_href = html.index("?symbol=AVAX-USDT-SWAP&amp;view=coin")
         preview = html.index('class="rd-preview"')
         anchor_end = html.index("</a>")
         self.assertLess(first_href, preview)
-        self.assertLess(preview, anchor_end)          # önizleme <a> içinde → tıklama yeni sekme açar
-        self.assertIn("Başlangıç (TSİ)", html)         # başlık satırı
-        self.assertEqual(html.count("Set-Cookie"), 0)
+        self.assertLess(preview, anchor_end)
+        self.assertIn("Durum", html)
 
-    def test_cells_and_label_are_escaped(self):
-        html = hover_table_html(["Piyasa"], self.rows())
+    def test_cells_label_and_badge_are_escaped(self):
+        html = range_table_html(["Piyasa", "Durum"], self.rows())
         self.assertIn("&lt;b&gt;X&amp;Y&lt;/b&gt;", html)
         self.assertNotIn("<b>X&Y</b>", html)
-        self.assertIn("Veri gecikmiş", html)
+        self.assertIn('<span class="rd-coin-badge">&amp;X</span>', html)
 
-    def test_preview_svg_embedded_as_data_uri_image(self):
-        # st.html sanitizer'i inline <svg> etiketini siler; bu yuzden onizleme base64 <img> olarak gomulur.
-        import base64
-        html = hover_table_html(["Piyasa"], self.rows())
+    def test_preview_svg_embedded_as_base64_image(self):
+        html = range_table_html(["Piyasa"], self.rows())
         marker = "data:image/svg+xml;base64,"
         self.assertEqual(html.count(marker), 2)
         start = html.index(marker) + len(marker)
@@ -294,7 +337,6 @@ class HoverTableTests(unittest.TestCase):
                          '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
         self.assertNotIn("<svg", html)
 
-    def test_css_makes_preview_appear_on_hover_only(self):
-        self.assertIn(".rd-preview{display:none}", HOVER_TABLE_CSS.replace(" ", ""))
-        self.assertIn(".rd-coin-link:hover .rd-preview", HOVER_TABLE_CSS)
-        self.assertIn("position:fixed", HOVER_TABLE_CSS)
+
+if __name__ == "__main__":
+    unittest.main()

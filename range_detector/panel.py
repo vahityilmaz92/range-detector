@@ -249,27 +249,50 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
     return "".join(parts)
 
 
-HOVER_TABLE_CSS = """
-<style>
-.rd-range-table{width:100%;border-collapse:collapse;font-size:.88rem}
-.rd-range-table th{text-align:left;color:#94a3b8;font-weight:600;padding:6px 8px;border-bottom:1px solid #334155;white-space:nowrap}
-.rd-range-table td{padding:6px 8px;border-bottom:1px solid #1f2937;white-space:nowrap}
-.rd-range-table td.num{text-align:right;font-variant-numeric:tabular-nums}
-.rd-coin-link{color:#60a5fa;font-weight:600;text-decoration:none}
-.rd-coin-link:hover{text-decoration:underline}
-.rd-preview{display:none}
-.rd-coin-link:hover .rd-preview{display:block;position:fixed;top:50%;right:24px;transform:translateY(-50%);z-index:9999;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
-.rd-preview svg{display:block}
-.rd-preview-img{display:block;border-radius:6px}
-.rd-preview-note{display:block;font-size:10px;color:#94a3b8;padding:2px 2px 0;text-align:right}
-</style>
-"""
+def hero_html(title: str, subtitle: str, chips: Sequence[tuple[str, str]]) -> str:
+    """Üst başlık şeridi. chips: (güvenilir HTML içerik, ton); ton 'ok' | 'warn' | ''."""
+    chips_html = "".join(
+        f'<span class="rd-chip{" " + tone if tone else ""}">{content}</span>' for content, tone in chips
+    )
+    return (f'<div class="rd-hero"><div class="rd-brand"><div class="rd-mark">RD</div>'
+            f'<div><div class="rd-title">{escape(title)}</div>'
+            f'<div class="rd-sub">{escape(subtitle)}</div></div></div>'
+            f'<div class="rd-chips">{chips_html}</div></div>')
 
 
-def hover_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
+def stat_cards_html(cards: Sequence[Mapping[str, str]]) -> str:
+    """KPI kart ızgarası. Kart: {'label', 'value', 'sub'?, 'tone'? ('pos'|'neg')}."""
+    items = []
+    for card in cards:
+        tone = str(card.get("tone", "") or "")
+        classes = f"rd-card-value {tone}".strip()
+        sub = f'<div class="rd-card-sub">{escape(card["sub"])}</div>' if card.get("sub") else ""
+        items.append(f'<div class="rd-card"><div class="rd-card-label">{escape(card["label"])}</div>'
+                     f'<div class="{classes}">{escape(card["value"])}</div>{sub}</div>')
+    return f'<div class="rd-cards">{"".join(items)}</div>'
+
+
+def empty_state_html(title: str, hint: str) -> str:
+    """Veri ya da filtre sonucu boşken gösterilen kutu."""
+    return f'<div class="rd-empty"><strong>{escape(title)}</strong>{escape(hint)}</div>'
+
+
+def evidence_html(items: Sequence[Mapping[str, str]]) -> str:
+    """Kanıt kartları; 'rule' alanı '—' değilse kural çipi olarak gösterilir."""
+    cells = []
+    for item in items:
+        rule = str(item.get("rule") or "—")
+        rule_html = f'<span class="rd-rule">{escape(rule)}</span>' if rule != "—" else ""
+        cells.append(f'<div class="rd-ev"><div class="rd-ev-label">{rule_html}{escape(item["label"])}</div>'
+                     f'<div class="rd-ev-value">{escape(item["value"])}</div></div>')
+    return f'<div class="rd-evidence">{"".join(cells)}</div>'
+
+
+def range_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
     """Coin başına tek satırlık HTML tablo; coin adı üzerine gelince mini grafik gösterir.
 
-    rows: {"label", "href", "preview" (SVG metni), "cells" (metin hücreleri; ilk sütun Piyasa)}.
+    rows: {"label", "badge", "href", "preview" (SVG metni), "cells" (metin hücreleri),
+    "tone" ('ok' | 'warn'; varsa son hücre hap olarak çizilir)}.
     Önizleme <a> etiketinin İÇİNDEDİR: pencereye tıklamak da bağlantıyı açar (yeni sekme).
     SVG, base64 data-URI <img> olarak gömülür: Streamlit'in st.html sanitizer'ı inline
     <svg> etiketini sildiği için ham SVG kullanılamaz.
@@ -280,14 +303,23 @@ def hover_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
         encoded = base64.b64encode(str(row["preview"]).encode("utf-8")).decode("ascii")
         preview = (f'<img class="rd-preview-img" alt="" width="420" height="240" '
                    f'src="data:image/svg+xml;base64,{encoded}">')
-        cells = "".join(f'<td class="num">{escape(str(cell))}</td>' if i else f"<td>{escape(str(cell))}</td>"
-                        for i, cell in enumerate(row["cells"]))
+        cells = []
+        for index, cell in enumerate(row["cells"]):
+            text = escape(str(cell))
+            if index == len(row["cells"]) - 1 and row.get("tone"):
+                cells.append(f'<td><span class="rd-pill {row["tone"]}">{text}</span></td>')
+            elif index:
+                cells.append(f'<td class="num">{text}</td>')
+            else:
+                cells.append(f"<td>{text}</td>")
+        label = str(row["label"])
+        badge = escape(str(row.get("badge") or label[:2]))
         body.append(
             '<tr><td class="rd-coin">'
             f'<a class="rd-coin-link" href="{escape(row["href"], quote=True)}" target="_blank" rel="noopener">'
-            f'{escape(row["label"])}'
+            f'<span class="rd-coin-badge">{badge}</span>{escape(label)}'
             f'<span class="rd-preview">{preview}<span class="rd-preview-note">açmak için tıkla · yeni sekme</span></span>'
-            f'</a></td>{cells}</tr>'
+            f'</a></td>{"".join(cells)}</tr>'
         )
-    return (f'<table class="rd-range-table"><thead><tr>{head}</tr></thead>'
-            f'<tbody>{"".join(body)}</tbody></table>')
+    return (f'<div class="rd-panel"><table class="rd-range-table"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div>')
