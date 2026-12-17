@@ -4,6 +4,10 @@
 
 ## Kurulum ve çalıştırma (Windows PowerShell)
 
+En kolayı `START_WINDOWS.cmd` dosyasını çift tıklamaktır: bozuk veya başka bilgisayardan kopyalanmış `.venv` klasörünü silip yeniden kurar, sonra paneli açar. Python 3.12 veya üstü yeterlidir (3.14 ile test edildi; `.venv` klasörünü asla başka bilgisayardan kopyalamayın).
+
+Elle kurulum:
+
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

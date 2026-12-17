@@ -18,6 +18,12 @@ Windows dışındaki bilgisayarda proje klasöründe `python3 -m venv .venv`, ar
 - İlk beş piyasada canlı yeni 1H kapanışı doğrulandı; genişletilen 40 piyasanın tamamında ilk veri taraması `ok` ve panel `40/40` idi. 40 piyasada birlikte yeni bir 1H kapanışı henüz ayrıca gözlenmedi.
 - AVAX EX-001 ve AAVE EX-007 çizim/veri uyuşmazlıkları `docs/DECISIONS.md` içinde **AÇIK**. Kullanıcı kararı olmadan kuralları bu görsellere uydurma. Kullanıcının canlı range etiketleri ve nihai kabulü de bekleniyor.
 
+## Sorun giderme
+
+- `.venv` klasörü bilgisayara özgüdür: içindeki `pyvenv.cfg` ve `Scripts\*.exe` dosyaları kurulduğu makinenin Python yolunu gösterir. Klasörü başka bilgisayara kopyalarsanız `.venv\Scripts\python.exe` "did not find executable at C:\Users\<eski kullanıcı>\..." hatası verir.
+- `START_WINDOWS.ps1` artık `.venv` içindeki Python'u çalıştırıp `streamlit, plotly, pandas` içe aktarmasını deniyor; başarısız olursa `.venv` klasörünü silip `py` ile bulabildiği en yeni Python (3.14 → 3.13 → 3.12) üzerinden yeniden kuruyor.
+- Python 3.14 kurulu değilse 3.12 ile de çalışır (13 test geçti, 40 piyasa taraması `ok`, panel `40/40`).
+
 ## Doğrulama
 
 `START_WINDOWS.cmd` açıldıktan sonra panelde “Güncel veri 40/40” görünmesini bekle. İlk çevrim veya eksik mumların tamamlanması birkaç dakika sürebilir. Hata varsa `data/scanner.log` dosyasını incele. Testler: `.venv\Scripts\python.exe -m unittest discover -s tests -q`.
