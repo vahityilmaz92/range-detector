@@ -121,7 +121,7 @@ def dashboard() -> None:
             })
         if rows:
             st.dataframe(pd.DataFrame(rows), hide_index=True, height=320,
-                         alt="Beş OKX piyasasında doğrulanmış güncel range’ler ve veri zamanları")
+                         alt="İzlenen OKX piyasalarında doğrulanmış güncel range’ler ve veri zamanları")
         else:
             st.info("Şu anda doğrulanmış geçerli range bulunmadı.")
 
@@ -134,7 +134,7 @@ def dashboard() -> None:
                     "Sona erme (TSİ)": stamp(row["ended_ms"]),
                     "Neden": "Sınır dışı 1H kapanış",
                 } for row in ended_rows]), hide_index=True, height=260,
-                    alt="Son 50 sona eren range ve ilk sınır dışı kapanış zamanları")
+                         alt="Son 50 sona eren range ve ilk sınır dışı kapanış zamanları")
             else:
                 st.info("Kayıtlı sona eren range yok.")
 
@@ -227,7 +227,7 @@ def dashboard() -> None:
                             "Mum sayısı": status.get(item, {}).get("candle_count", 0)}
                            for item in settings.symbols]
             st.dataframe(pd.DataFrame(status_rows), hide_index=True,
-                         alt="Beş OKX piyasası için son tarama ve veri kapanış zamanları")
+                         alt="İzlenen OKX piyasaları için son tarama ve veri kapanış zamanları")
     finally:
         store.close()
 

@@ -1,5 +1,12 @@
 # Canlı test günlüğü
 
+## 2026-12-17 — Tarama evreni 40 altcoine genişletildi
+
+- OKX canlı sözleşme ve ticker verisiyle seçilen 40 USDT perpetual altcoin `config/range.json` içine alındı; seçim gerekçesi `docs/DECISIONS.md` içinde.
+- Çalışan tarayıcı, yeni sembollerin 60 günlük kapanmış 1H mumlarını indirdi. Son listedeki 40 piyasanın tamamında tarama durumu `ok`, panelde `40/40` güncel veri ve ilk genişletilmiş taramada `50` geçerli range görüldü. Bu sayı algoritmanın ürettiği aday sayısıdır, kullanıcının doğru kabul ettiği range sayısı değildir.
+- İlk taslakta aşırı tek saatlik fitil görülen IMX ve STRK, ENA ve BAT ile değiştirildi. Son listedeki 60 günlük veride en büyük tek saatlik fitil aralığı yaklaşık `%20,8` idi.
+- İlk 40 piyasalık doğrulama sırasında son kapanmış mum `13:00 UTC` idi; yeni bir saatlik kapanışın 40 piyasada birlikte güncellenmesi bu genişletme için ayrıca gözlenmedi.
+
 ## 2026-12-17 — İlk gerçek veri taraması
 
 - Kaynak: OKX herkese açık `1H` swap mumları; hesap veya anahtar kullanılmadı.

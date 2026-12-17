@@ -1,6 +1,6 @@
 # Range dedektörü — OKX 1H pilotu
 
-Beş OKX USDT sürekli vadeli piyasasında kapanmış 1 saatlik mumlarla yatay range tespit eder: AVAX, AAVE, XRP, ADA, SOL. Yerel panelde geçerli range listesi, mum grafiği, RH/RL/EQ, kurucu temaslar, tespit zamanı, veri durumu ve geri bildirim bulunur. İşlem sinyali veya emir işlevi yoktur.
+40 OKX USDT sürekli vadeli altcoin piyasasında kapanmış 1 saatlik mumlarla yatay range tespit eder. Piyasa listesi `config/range.json` içindedir. Yerel panelde geçerli range listesi, mum grafiği, RH/RL/EQ, kurucu temaslar, tespit zamanı, veri durumu ve geri bildirim bulunur. İşlem sinyali veya emir işlevi yoktur.
 
 ## Kurulum ve çalıştırma (Windows PowerShell)
 

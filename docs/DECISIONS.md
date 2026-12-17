@@ -1,5 +1,13 @@
 # Kararlar ve açık konular
 
+## 2026-12-17 — Tarama evreni 40 altcoine genişletildi
+
+- Kullanıcı taranan parite sayısını **toplam 40** istedi; seçimde güvenilir ve işlem yapılabilir altcoinleri, düzensiz fiyat hareketlerinden kaçınmayı vurguladı. İlk beş piyasa korundu; 35 piyasa eklendi. Kesin liste `config/range.json` içinde.
+- Seçimde OKX'in canlı USDT perpetual sözleşmeleri, en az 60 günlük listeleme geçmişi, 24 saatlik işlem hacmi, anlık alış-satış farkı ve 60 günlük 1H mumlardaki aşırı fitiller kontrol edildi. 17 Aralık 2026 anlık görüntüsünde seçilen 40 piyasanın en düşük yaklaşık işlem değeri `1,09 milyon USDT/24s` (BAT), en yüksek alış-satış farkı `9,8 baz puan` (RENDER), en kısa sözleşme listeleme yaşı `406 gün` (DASH) idi. Türev işlem hacmi yaklaşık değeri `volCcy24h × last` ile hesaplandı; OKX bu hacim alanını türevlerde baz para birimiyle tanımlar.
+- İlk taslakta bulunan IMX ve STRK'nin geçmiş 60 günde tek saatlik fitil aralıkları sırasıyla yaklaşık `%38` ve `%32` çıktı. Kullanıcının düzensiz hareketlerden kaçınma isteği nedeniyle bunlar ENA ve BAT ile değiştirildi. Son listede gözlenen en geniş 1H fitil aralığı yaklaşık `%20,8` (ALGO). Bu geçmiş gözlemi ileride benzer hareket olmayacağını garanti etmez.
+- BTC/ETH, hisse/emtia endeksli sözleşmeler ve meme ağırlıklı pariteler bu altcoin taramasına alınmadı. Bunlar **piyasa seçimi ölçütleridir**; range tespitinin yeni strateji kuralları değildir. Hacim ve spread zamanla değişir; tek anlık ölçüm gelecekteki işlem kalitesini garanti etmez. Mevcut liste kullanıcı kararı olmadan otomatik yeniden dengelenmez.
+- Kaynak: [OKX herkese açık enstrüman ve ticker API belgeleri](https://www.okx.com/docs-v5/en/).
+
 ## 2026-12-17 — İlk pilot
 
 - Range tespiti **1H**; pilot **OKX USDT sürekli vadeli AVAX, AAVE, XRP, ADA, SOL**. Yerel web paneli kullanılacak.
