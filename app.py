@@ -12,6 +12,16 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from range_detector.engine import HOUR_MS
+from range_detector.panel import (
+    HOVER_TABLE_CSS,
+    coin_name,
+    group_active_ranges,
+    hover_table_html,
+    openmarket_url,
+    panel_coin_url,
+    preview_svg,
+    symbol_from_query,
+)
 from range_detector.settings import DB_PATH, ROOT, load_settings
 from range_detector.store import Store
 
@@ -107,21 +117,26 @@ def dashboard() -> None:
                 st.error(f'{symbol}: {state["state"]} — {state["error"] or "veri gecikmesi"}')
 
         st.subheader("Geçerli range’ler")
+        groups = group_active_ranges(active)
         rows = []
-        for row in active:
-            info = status.get(row["symbol"])
-            rows.append({
-                "Piyasa": row["symbol"], "Borsa": "OKX", "Tür": "USDT perpetual", "TF": "1H",
-                "RH": float(row["rh"]), "RL": float(row["rl"]),
-                "Başlangıç (TSİ)": stamp(row["start_ms"]),
-                "Tespit (TSİ)": stamp(row["detected_ms"]),
-                "Son veri (TSİ)": stamp(info["latest_closed_ms"] if info else None),
-                "Durum": "Güncel" if info and info["state"] == "ok"
-                and now_ms - info["checked_ms"] <= 2 * settings.poll_seconds * 1000 else "Veri gecikmiş",
-            })
-        if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, height=320,
-                         alt="İzlenen OKX piyasalarında doğrulanmış güncel range’ler ve veri zamanları")
+        if groups:
+            columns = ["Piyasa", "Range", "RH", "RL", "Başlangıç (TSİ)", "Tespit (TSİ)", "Son veri (TSİ)", "Durum"]
+            for group in groups:
+                top = group["latest"]
+                info = status.get(group["symbol"])
+                fresh_state = "Güncel" if info and info["state"] == "ok" \
+                    and now_ms - info["checked_ms"] <= 2 * settings.poll_seconds * 1000 else "Veri gecikmiş"
+                rows.append({
+                    "label": coin_name(group["symbol"]),
+                    "href": panel_coin_url(group["symbol"]),
+                    "preview": preview_svg(store.load_candles(group["symbol"]), group["ranges"], group["symbol"]),
+                    "cells": [group["count"], f'{float(top["rh"]):g}', f'{float(top["rl"]):g}',
+                              stamp(top["start_ms"]), stamp(top["detected_ms"]),
+                              stamp(info["latest_closed_ms"] if info else None), fresh_state],
+                })
+            st.html(HOVER_TABLE_CSS + hover_table_html(columns, rows))
+            st.caption("Coin adının üzerine gel: mini grafik belirir; mini grafiğe ya da ada tıkla: "
+                       "coin görünümü yeni sekmede açılır.")
         else:
             st.info("Şu anda doğrulanmış geçerli range bulunmadı.")
 
