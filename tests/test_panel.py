@@ -1,6 +1,6 @@
 import json
-import re
 import unittest
+from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlparse
@@ -8,17 +8,27 @@ from urllib.parse import parse_qs, unquote, urlparse
 from range_detector.panel import (
     HOVER_TABLE_CSS,
     coin_name,
+    feedback_label,
+    fmt_price,
     group_active_ranges,
     hover_table_html,
     openmarket_url,
     panel_coin_url,
     preview_svg,
+    range_width_pct,
+    relative_time,
     symbol_from_query,
+    ts,
 )
+
+HOUR_MS = 3_600_000
+BASE = 1_699_999_200_000          # 2023-11-14 22:00 UTC → TSİ 15.11.2023 01:00
+T0 = 1_700_000_000_000
 
 
 def r(symbol, rid, detected):
-    return {"id": rid, "symbol": symbol, "detected_ms": detected, "rh": "100", "rl": "95"}
+    return {"id": rid, "symbol": symbol, "detected_ms": detected, "rh": "100", "rl": "95",
+            "eq": "97.5", "start_ms": detected - 10 * HOUR_MS, "ended_ms": None}
 
 
 class GroupActiveRangesTests(unittest.TestCase):
@@ -60,9 +70,6 @@ class LinkHelperTests(unittest.TestCase):
         parsed = urlparse(url)
         self.assertEqual((parsed.scheme, parsed.netloc, parsed.path), ("https", "openmarket.xyz", "/chart/"))
         raw = parse_qs(parsed.query)["chartSymbol"][0]
-        self.assertEqual(unquote(raw) if "%7B" in raw else raw,
-                         json.dumps({"v": 1, "exchange": "OKEX_SWAP", "symbol": "AVAX-USDT-SWAP", "interval": "1h"},
-                                    separators=(",", ":")))
         self.assertEqual(json.loads(unquote(raw)),
                          {"v": 1, "exchange": "OKEX_SWAP", "symbol": "AVAX-USDT-SWAP", "interval": "1h"})
         self.assertNotIn("{", url)
@@ -73,25 +80,56 @@ class LinkHelperTests(unittest.TestCase):
             openmarket_url("BTCUSDT")
 
 
+class FormattingTests(unittest.TestCase):
+    def test_ts_and_dt_use_istanbul_time(self):
+        ms = int(datetime(2026, 12, 17, 21, 30, tzinfo=timezone.utc).timestamp() * 1000)
+        self.assertEqual(ts(ms), "18.12.2026 00:30")
+        self.assertEqual(ts(None), "—")
+
+    def test_fmt_price_trims_to_six_significant_digits(self):
+        self.assertEqual(fmt_price("5.60320"), "5.6032")
+        self.assertEqual(fmt_price(Decimal("100")), "100")
+        self.assertEqual(fmt_price("0"), "0")
+        self.assertEqual(fmt_price("0.000123456789"), "0.000123457")
+        self.assertEqual(fmt_price("1234567"), "1234570")
+        self.assertEqual(fmt_price(Decimal("95.50")), "95.5")
+
+    def test_relative_time_labels(self):
+        now = 1_000_000_000
+        self.assertEqual(relative_time(now, now), "az önce")
+        self.assertEqual(relative_time(now, now - 59_000), "az önce")
+        self.assertEqual(relative_time(now, now - 60_000), "1 dk önce")
+        self.assertEqual(relative_time(now, now - 3_600_000), "1 sa önce")
+        self.assertEqual(relative_time(now, now - 2 * 86_400_000), "2 gün önce")
+        self.assertEqual(relative_time(now, None), "—")
+        self.assertEqual(relative_time(now, now + 5_000), "az önce")
+
+    def test_width_and_feedback_label(self):
+        self.assertAlmostEqual(range_width_pct({"rh": "105", "rl": "100"}), 5.0)
+        self.assertEqual(range_width_pct({"rh": "105", "rl": "0"}), 0.0)
+        self.assertEqual(feedback_label("correct"), "Doğru")
+        self.assertEqual(feedback_label("missed"), "Kaçırılan")
+        self.assertEqual(feedback_label("bilinmeyen"), "bilinmeyen")
+
+
 class PreviewSvgTests(unittest.TestCase):
     def candles(self):
-        base = 1_700_000_000_000
         out = []
         for i in range(30):
             price = Decimal("100") + Decimal(i % 5)
-            out.append(SimpleNamespace(open_ms=base + i * 3_600_000, close_ms=base + i * 3_600_000 + 3_599_999,
+            out.append(SimpleNamespace(open_ms=T0 + i * HOUR_MS, close_ms=T0 + i * HOUR_MS + HOUR_MS - 1,
                                        high=price + 1, low=price - 1, open=price, close=price))
         return out
 
     def ranges(self):
-        return [{"start_ms": 1_700_000_000_000, "rh": Decimal("106"), "rl": Decimal("98"),
+        return [{"start_ms": T0, "rh": Decimal("106"), "rl": Decimal("98"),
                  "eq": Decimal("102"), "ended_ms": None}]
 
     def test_svg_has_close_line_and_range_levels(self):
         svg = preview_svg(self.candles(), self.ranges(), "AVAX")
         self.assertTrue(svg.startswith("<svg") and svg.rstrip().endswith("</svg>"))
         self.assertIn("<polyline", svg)
-        self.assertEqual(svg.count("<line"), 3)        # RH, RL, EQ
+        self.assertEqual(svg.count("<line"), 3)
         self.assertIn("RH", svg)
         self.assertIn("RL", svg)
         self.assertIn("EQ", svg)

@@ -1,21 +1,71 @@
-"""Panel için saf yardımcılar: coin bazında gruplama, mini grafik, HTML tablo, bağlantılar."""
+"""Panel için saf yardımcılar: gruplama, biçimlendirme, filtre, HTML bileşenleri, bağlantılar."""
 
 from __future__ import annotations
 
 import base64
+import csv
+import io
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime, timezone
+from decimal import Decimal
 from html import escape
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from range_detector.panel_style import theme_tokens
 
 OPENMARKET_CHART_URL = "https://openmarket.xyz/chart/"
 OPENMARKET_OKX_SWAP_VENUE = "OKEX_SWAP"
 _SYMBOL_RE = re.compile(r"^[A-Z0-9]+-USDT-SWAP$")
+ISTANBUL = ZoneInfo("Europe/Istanbul")
+HOUR_MS = 3_600_000
+FEEDBACK_LABELS = {"correct": "Doğru", "incorrect": "Yanlış", "uncertain": "Emin değilim", "missed": "Kaçırılan"}
+
+CSV_COLUMNS = ["Sembol", "Range sayısı", "RH", "RL", "Genişlik %", "Başlangıç (TSİ)", "Tespit (TSİ)", "Durum"]
 
 
 def coin_name(symbol: str) -> str:
     return symbol.split("-", 1)[0]
+
+
+def dt(ms: int) -> datetime:
+    """UTC milisaniyeyi İstanbul saatine çevirir."""
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).astimezone(ISTANBUL)
+
+
+def ts(ms: int | None) -> str:
+    """Milisaniyeyi TSİ 'gg.aa.yyyy ss:dd' metnine çevirir; None → '—'."""
+    return dt(ms).strftime("%d.%m.%Y %H:%M") if ms is not None else "—"
+
+
+def fmt_price(value) -> str:
+    """Fiyatı en fazla 6 anlamlı haneli, gereksiz sıfırsız düz metne çevirir (5.60320 → 5.6032)."""
+    d = Decimal(str(value))
+    if d == 0:
+        return "0"
+    rounded = d.quantize(Decimal(1).scaleb(d.adjusted() - 5))
+    return format(rounded.normalize(), "f")
+
+
+def relative_time(now_ms: int, then_ms: int | None) -> str:
+    """'3 sa önce' biçiminde kısa yaş metni."""
+    if then_ms is None:
+        return "—"
+    seconds = max(0, (int(now_ms) - int(then_ms)) // 1000)
+    if seconds < 60:
+        return "az önce"
+    if seconds < 3600:
+        return f"{seconds // 60} dk önce"
+    if seconds < 86400:
+        return f"{seconds // 3600} sa önce"
+    return f"{seconds // 86400} gün önce"
+
+
+def feedback_label(code: str) -> str:
+    """Geri bildirim kodunu Türkçe etikete çevirir."""
+    return FEEDBACK_LABELS.get(code, code)
 
 
 def group_active_ranges(active: Iterable[dict]) -> list[dict]:
@@ -64,9 +114,14 @@ def openmarket_url(symbol: str, interval: str = "1h") -> str:
     return f"{OPENMARKET_CHART_URL}?chartSymbol={quote(payload, safe='')}"
 
 
-HOUR_MS = 3_600_000
 _PV_W, _PV_H = 420.0, 240.0
 _PV_L, _PV_T, _PV_R, _PV_B = 46.0, 28.0, 40.0, 22.0
+
+
+def range_width_pct(row: Mapping[str, object]) -> float:
+    """(RH − RL) / RL × 100; RL sıfırsa 0."""
+    rl = float(row["rl"])
+    return (float(row["rh"]) - rl) / rl * 100 if rl else 0.0
 
 
 def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
