@@ -33,3 +33,31 @@ def group_active_ranges(active: Iterable[dict]) -> list[dict]:
         result.append({"symbol": symbol, "count": len(ordered), "latest": ordered[0], "ranges": ordered})
     result.sort(key=lambda group: (-group["latest"]["detected_ms"], group["symbol"]))
     return result
+
+
+def panel_coin_url(symbol: str) -> str:
+    """Panel içi coin görünümü bağlantısı."""
+    return f"?symbol={quote(symbol, safe='')}&view=coin"
+
+
+def symbol_from_query(query: Mapping[str, object], symbols: Sequence[str]) -> str | None:
+    """?symbol= değeri izlenen sembollerden biriyse döndürür, değilse None."""
+    value = query.get("symbol")
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else None
+    if isinstance(value, str) and value in set(symbols):
+        return value
+    return None
+
+
+def openmarket_url(symbol: str, interval: str = "1h") -> str:
+    """OpenMarket grafiğini verilen OKX USDT perpetual sembolüyle açan derin bağlantı.
+
+    OpenMarket web uygulaması chartSymbol sorgu parametresini
+    {"v":1,"exchange":...,"symbol":...,"interval":...} JSON'u olarak okur.
+    """
+    if not _SYMBOL_RE.fullmatch(symbol):
+        raise ValueError(f"Desteklenmeyen OKX USDT perpetual sembolü: {symbol}")
+    intent = {"v": 1, "exchange": OPENMARKET_OKX_SWAP_VENUE, "symbol": symbol, "interval": interval}
+    payload = json.dumps(intent, separators=(",", ":"))
+    return f"{OPENMARKET_CHART_URL}?chartSymbol={quote(payload, safe='')}"
