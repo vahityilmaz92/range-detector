@@ -166,6 +166,35 @@ def active_ranges_csv(groups: Sequence[dict], *, now_ms: int, fresh_symbols: Seq
     return buffer.getvalue()
 
 
+def price_summary(candles) -> dict[str, float | None]:
+    """Son kapanış, son 24 mumun yüzde değişimi ve 24 saatlik yüksek/düşük."""
+    if not candles:
+        return {"last": None, "change_24h_pct": None, "high_24h": None, "low_24h": None}
+    window = list(candles[-24:])
+    last = float(candles[-1].close)
+    base = float(candles[-25].close) if len(candles) > 24 else float(window[0].open)
+    change = (last - base) / base * 100 if base else None
+    return {"last": last, "change_24h_pct": change,
+            "high_24h": max(float(c.high) for c in window),
+            "low_24h": min(float(c.low) for c in window)}
+
+
+def range_position(last: float, rh, rl) -> dict[str, float]:
+    """Fiyatın bant içi konumu (%0 RL, %100 RH) ve iki sınıra yüzde uzaklığı."""
+    rh_f, rl_f = float(rh), float(rl)
+    width = rh_f - rl_f
+    return {
+        "pos_pct": (last - rl_f) / width * 100 if width else 0.0,
+        "to_rh_pct": (rh_f - last) / last * 100 if last else 0.0,
+        "to_rl_pct": (last - rl_f) / last * 100 if last else 0.0,
+    }
+
+
+def range_option_label(row: Mapping[str, object]) -> str:
+    """Range seçici etiketi: 'RH 5.6 · RL 5.1 · 12.12'."""
+    return f'RH {fmt_price(row["rh"])} · RL {fmt_price(row["rl"])} · {dt(int(row["start_ms"])).strftime("%d.%m")}'
+
+
 def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
     """Küçük, bağımlılıksız SVG: kapanış çizgisi + etkin range bandı, RH/RL/EQ çizgileri."""
     title = escape(symbol or "")

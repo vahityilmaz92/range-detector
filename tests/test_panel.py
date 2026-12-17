@@ -17,6 +17,9 @@ from range_detector.panel import (
     openmarket_url,
     panel_coin_url,
     preview_svg,
+    price_summary,
+    range_option_label,
+    range_position,
     range_width_pct,
     relative_time,
     symbol_from_query,
@@ -173,6 +176,43 @@ class CsvTests(unittest.TestCase):
     def test_only_header_when_groups_empty(self):
         self.assertEqual(active_ranges_csv([], now_ms=BASE), "Sembol;Range sayısı;RH;RL;Genişlik %;"
                                                               "Başlangıç (TSİ);Tespit (TSİ);Durum\r\n")
+
+
+class PriceTests(unittest.TestCase):
+    def candles(self, count=30):
+        out = []
+        for i in range(count):
+            price = Decimal(100 + i)
+            out.append(SimpleNamespace(open_ms=BASE + i * HOUR_MS, close_ms=BASE + i * HOUR_MS + HOUR_MS - 1,
+                                       open=price, high=price + 1, low=price - 1, close=price))
+        return out
+
+    def test_price_summary_uses_last_24_candles(self):
+        summary = price_summary(self.candles())
+        self.assertEqual(summary["last"], 129.0)
+        self.assertAlmostEqual(summary["change_24h_pct"], (129 - 105) / 105 * 100)
+        self.assertEqual(summary["high_24h"], 130.0)
+        self.assertEqual(summary["low_24h"], 105.0)
+
+    def test_price_summary_handles_short_and_empty_history(self):
+        self.assertEqual(price_summary([]), {"last": None, "change_24h_pct": None,
+                                             "high_24h": None, "low_24h": None})
+        summary = price_summary(self.candles(10))
+        self.assertAlmostEqual(summary["change_24h_pct"], 9.0)
+        self.assertEqual((summary["high_24h"], summary["low_24h"]), (110.0, 99.0))
+
+    def test_range_position(self):
+        position = range_position(101.0, "105", "100")
+        self.assertAlmostEqual(position["pos_pct"], 20.0)
+        self.assertAlmostEqual(position["to_rh_pct"], 4 / 101 * 100)
+        self.assertAlmostEqual(position["to_rl_pct"], 1 / 101 * 100)
+        self.assertEqual(range_position(101.0, "100", "100")["pos_pct"], 0.0)
+
+
+class RangeOptionLabelTests(unittest.TestCase):
+    def test_label_uses_short_price_and_day(self):
+        row = {"rh": "5.60", "rl": "5.10", "start_ms": BASE + 10 * HOUR_MS}
+        self.assertEqual(range_option_label(row), "RH 5.6 · RL 5.1 · 15.11")
 
 
 class PreviewSvgTests(unittest.TestCase):
