@@ -1,5 +1,8 @@
 import json
+import re
 import unittest
+from decimal import Decimal
+from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlparse
 
 from range_detector.panel import (
@@ -7,6 +10,7 @@ from range_detector.panel import (
     group_active_ranges,
     openmarket_url,
     panel_coin_url,
+    preview_svg,
     symbol_from_query,
 )
 
@@ -65,3 +69,42 @@ class LinkHelperTests(unittest.TestCase):
     def test_openmarket_url_rejects_foreign_symbol(self):
         with self.assertRaises(ValueError):
             openmarket_url("BTCUSDT")
+
+
+class PreviewSvgTests(unittest.TestCase):
+    def candles(self):
+        base = 1_700_000_000_000
+        out = []
+        for i in range(30):
+            price = Decimal("100") + Decimal(i % 5)
+            out.append(SimpleNamespace(open_ms=base + i * 3_600_000, close_ms=base + i * 3_600_000 + 3_599_999,
+                                       high=price + 1, low=price - 1, open=price, close=price))
+        return out
+
+    def ranges(self):
+        return [{"start_ms": 1_700_000_000_000, "rh": Decimal("106"), "rl": Decimal("98"),
+                 "eq": Decimal("102"), "ended_ms": None}]
+
+    def test_svg_has_close_line_and_range_levels(self):
+        svg = preview_svg(self.candles(), self.ranges(), "AVAX")
+        self.assertTrue(svg.startswith("<svg") and svg.rstrip().endswith("</svg>"))
+        self.assertIn("<polyline", svg)
+        self.assertEqual(svg.count("<line"), 3)        # RH, RL, EQ
+        self.assertIn("RH", svg)
+        self.assertIn("RL", svg)
+        self.assertIn("EQ", svg)
+        self.assertIn("AVAX", svg)
+
+    def test_no_candles_returns_placeholder(self):
+        svg = preview_svg([], self.ranges(), "AVAX")
+        self.assertTrue(svg.startswith("<svg"))
+        self.assertIn("veri yok", svg)
+
+    def test_single_candle_does_not_divide_by_zero(self):
+        svg = preview_svg(self.candles()[:1], self.ranges(), "AVAX")
+        self.assertIn("<svg", svg)
+
+    def test_svg_escapes_symbol_text(self):
+        svg = preview_svg(self.candles(), self.ranges(), "<AVAX&Co>")
+        self.assertNotIn("<AVAX&Co>", svg)
+        self.assertIn("&lt;AVAX&amp;Co&gt;", svg)

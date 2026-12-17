@@ -61,3 +61,62 @@ def openmarket_url(symbol: str, interval: str = "1h") -> str:
     intent = {"v": 1, "exchange": OPENMARKET_OKX_SWAP_VENUE, "symbol": symbol, "interval": interval}
     payload = json.dumps(intent, separators=(",", ":"))
     return f"{OPENMARKET_CHART_URL}?chartSymbol={quote(payload, safe='')}"
+
+
+HOUR_MS = 3_600_000
+_PV_W, _PV_H = 420.0, 240.0
+_PV_L, _PV_T, _PV_R, _PV_B = 46.0, 28.0, 10.0, 22.0
+
+
+def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
+    """Küçük, bağımlılıksız SVG: kapanış çizgisi + etkin range bandı, RH/RL/EQ çizgileri."""
+    title = escape(symbol or "")
+    if not candles:
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
+                f'width="{_PV_W:.0f}" height="{_PV_H:.0f}"><text x="12" y="20" fill="#94a3b8" '
+                f'font-size="12">{title} · veri yok</text></svg>')
+
+    starts = [int(r["start_ms"]) for r in ranges if r.get("start_ms") is not None]
+    window_start = (min(starts) - 24 * HOUR_MS) if starts else candles[-min(len(candles), 168)].open_ms
+    series = [c for c in candles if c.open_ms >= window_start] or candles[-1:]
+    highs = [float(c.high) for c in series] + [float(r["rh"]) for r in ranges]
+    lows = [float(c.low) for c in series] + [float(r["rl"]) for r in ranges]
+    lo, hi = min(lows), max(highs)
+    if hi <= lo:
+        hi = lo + 1.0
+    pad = (hi - lo) * 0.06
+    lo, hi = lo - pad, hi + pad
+
+    def px(i: int) -> float:
+        n = max(len(series) - 1, 1)
+        return _PV_L + (i / n) * (_PV_W - _PV_L - _PV_R)
+
+    def py(value: float) -> float:
+        return _PV_T + (hi - value) / (hi - lo) * (_PV_H - _PV_T - _PV_B)
+
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
+             f'width="{_PV_W:.0f}" height="{_PV_H:.0f}">',
+             f'<text x="10" y="17" fill="#e2e8f0" font-size="12" font-weight="600">{title} · 1H</text>']
+
+    end_x = px(len(series) - 1)
+    for r in ranges:
+        rh, rl, eq = float(r["rh"]), float(r["rl"]), float(r["eq"])
+        idx = next((i for i, c in enumerate(series) if c.open_ms >= int(r["start_ms"])), 0) \
+            if r.get("start_ms") is not None else 0
+        x0 = px(idx)
+        parts.append(f'<rect x="{x0:.1f}" y="{py(rh):.1f}" width="{max(end_x - x0, 1):.1f}" '
+                     f'height="{max(py(rl) - py(rh), 1):.1f}" fill="#38bdf8" fill-opacity="0.10"/>')
+        for value, name, color, dash in ((rh, "RH", "#f59e0b", ""), (rl, "RL", "#f59e0b", ""),
+                                         (eq, "EQ", "#94a3b8", ' stroke-dasharray="3 3"')):
+            y = py(value)
+            parts.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{end_x:.1f}" y2="{y:.1f}" '
+                         f'stroke="{color}" stroke-width="1"{dash}/>')
+            parts.append(f'<text x="{end_x + 2:.1f}" y="{y + 3:.1f}" fill="{color}" '
+                         f'font-size="10">{name}</text>')
+
+    points = " ".join(f"{px(i):.1f},{py(float(c.close)):.1f}" for i, c in enumerate(series))
+    parts.append(f'<polyline fill="none" stroke="#93c5fd" stroke-width="1.4" points="{points}"/>')
+    parts.append(f'<text x="10" y="{_PV_H - 6:.0f}" fill="#64748b" font-size="10">'
+                 f'{"–".join((str(lo), str(hi)))} ölçek · mini önizleme</text>')
+    parts.append("</svg>")
+    return "".join(parts)
