@@ -22,7 +22,8 @@ check.cmd                      # veya: .venv\Scripts\python.exe -m unittest disc
 git add -A && git commit       # pre-commit kancası testleri koşar
 git switch dev && git merge --no-ff feature/<kisa-ad>
 git tag -a v0.2-<kisa-ad> -m "<özet>"   # kabul edilen her sürüm için
-git push backup --all --tags
+git push backup --all
+git push backup --tags              # --all ile --tags aynı komutta kullanılamaz (git hata verir)
 ```
 
 - Commit mesajı: ilk satır kısa özet (Türkçe, 72 karaktere kadar), gövdede **ne** ve **neden** değişti.
