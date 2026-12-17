@@ -51,7 +51,7 @@ def build_chart(symbol: str, candles: Sequence, ranges: Sequence[dict], selected
                           line={"color": color, "width": width, "dash": dash})
             if primary:
                 fig.add_annotation(x=end, y=float(value), text=f"{name} {fmt_price(value)}",
-                                   showarrow=False, xanchor="left", font={"color": color, "size": 11})
+                                   showarrow=False, xanchor="left", font={"color": color, "size": 11}, bgcolor=t["bg"], borderpad=2)
         if primary:
             fig.add_shape(type="line", xref="x", yref="y", x0=start, x1=start,
                           y0=float(row["rl"]), y1=float(row["rh"]),
