@@ -1,0 +1,20 @@
+[theme]
+base = "dark"
+primaryColor = "#38BDF8"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#111A2C"
+textColor = "#E2E8F0"
+borderColor = "#1F2E4A"
+baseRadius = "0.6rem"
+buttonRadius = "0.5rem"
+greenColor = "#34D399"
+redColor = "#F87171"
+yellowColor = "#F59E0B"
+blueColor = "#60A5FA"
+chartCategoricalColors = ["#38BDF8", "#F59E0B", "#A78BFA", "#34D399", "#F472B6"]
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
