@@ -1,0 +1,21 @@
+{
+  "rule_version": "1.0",
+  "exchange": "OKX",
+  "market_type": "USDT perpetual swap",
+  "timeframe": "1H",
+  "symbols": [
+    "AVAX-USDT-SWAP",
+    "AAVE-USDT-SWAP",
+    "XRP-USDT-SWAP",
+    "ADA-USDT-SWAP",
+    "SOL-USDT-SWAP"
+  ],
+  "history_days": 60,
+  "poll_seconds": 60,
+  "rules": {
+    "min_width_pct": "0.05",
+    "equal_tolerance_pct": "0.02",
+    "min_intervening_candles": 6,
+    "pivot_side_candles": 2
+  }
+}
