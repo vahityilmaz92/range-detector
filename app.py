@@ -12,6 +12,16 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from range_detector.engine import HOUR_MS
+from range_detector.panel import (
+    HOVER_TABLE_CSS,
+    coin_name,
+    group_active_ranges,
+    hover_table_html,
+    openmarket_url,
+    panel_coin_url,
+    preview_svg,
+    symbol_from_query,
+)
 from range_detector.settings import DB_PATH, ROOT, load_settings
 from range_detector.store import Store
 
@@ -93,37 +103,54 @@ def dashboard() -> None:
             if symbol in status and status[symbol]["state"] == "ok"
             and now_ms - status[symbol]["checked_ms"] <= 2 * settings.poll_seconds * 1000
         )
-        with st.container(horizontal=True):
-            st.metric("İzlenen piyasa", len(settings.symbols), border=True)
-            st.metric("Güncel veri", f"{fresh}/{len(settings.symbols)}", border=True)
-            st.metric("Geçerli range", len(active), border=True)
-            st.metric("Kural sürümü", settings.rules.version, border=True)
+        query_symbol = symbol_from_query(st.query_params, settings.symbols)
+        coin_view = query_symbol is not None and st.query_params.get("view") == "coin"
+        if query_symbol is not None and st.session_state.get("_query_symbol") != query_symbol:
+            st.session_state["chart_symbol"] = query_symbol
+            st.session_state["_query_symbol"] = query_symbol
 
-        if fresh < len(settings.symbols):
-            st.warning("Bir veya daha fazla piyasanın verisi güncel değil. Eski tespitleri yeni gibi değerlendirmeyin.")
-        for symbol in settings.symbols:
-            state = status.get(symbol)
-            if state and state["state"] != "ok":
-                st.error(f'{symbol}: {state["state"]} — {state["error"] or "veri gecikmesi"}')
-
-        st.subheader("Geçerli range’ler")
-        rows = []
-        for row in active:
-            info = status.get(row["symbol"])
-            rows.append({
-                "Piyasa": row["symbol"], "Borsa": "OKX", "Tür": "USDT perpetual", "TF": "1H",
-                "RH": float(row["rh"]), "RL": float(row["rl"]),
-                "Başlangıç (TSİ)": stamp(row["start_ms"]),
-                "Tespit (TSİ)": stamp(row["detected_ms"]),
-                "Son veri (TSİ)": stamp(info["latest_closed_ms"] if info else None),
-                "Durum": "Güncel" if info and info["state"] == "ok"
-                and now_ms - info["checked_ms"] <= 2 * settings.poll_seconds * 1000 else "Veri gecikmiş",
-            })
-        if rows:
-            st.dataframe(pd.DataFrame(rows), hide_index=True, height=320,
-                         alt="İzlenen OKX piyasalarında doğrulanmış güncel range’ler ve veri zamanları")
+        if coin_view:
+            if st.button("← Geçerli range listesi"):
+                st.query_params.clear()
+                st.rerun()
+            st.subheader(f"{coin_name(query_symbol)} · OKX USDT perpetual · 1H")
         else:
-            st.info("Şu anda doğrulanmış geçerli range bulunmadı.")
+            with st.container(horizontal=True):
+                st.metric("İzlenen piyasa", len(settings.symbols), border=True)
+                st.metric("Güncel veri", f"{fresh}/{len(settings.symbols)}", border=True)
+                st.metric("Geçerli range", len(active), border=True)
+                st.metric("Kural sürümü", settings.rules.version, border=True)
+
+            if fresh < len(settings.symbols):
+                st.warning("Bir veya daha fazla piyasanın verisi güncel değil. Eski tespitleri yeni gibi değerlendirmeyin.")
+            for symbol in settings.symbols:
+                state = status.get(symbol)
+                if state and state["state"] != "ok":
+                    st.error(f'{symbol}: {state["state"]} — {state["error"] or "veri gecikmesi"}')
+
+            st.subheader("Geçerli range’ler")
+            groups = group_active_ranges(active)
+            rows = []
+            if groups:
+                columns = ["Piyasa", "Range", "RH", "RL", "Başlangıç (TSİ)", "Tespit (TSİ)", "Son veri (TSİ)", "Durum"]
+                for group in groups:
+                    top = group["latest"]
+                    info = status.get(group["symbol"])
+                    fresh_state = "Güncel" if info and info["state"] == "ok" \
+                        and now_ms - info["checked_ms"] <= 2 * settings.poll_seconds * 1000 else "Veri gecikmiş"
+                    rows.append({
+                        "label": coin_name(group["symbol"]),
+                        "href": panel_coin_url(group["symbol"]),
+                        "preview": preview_svg(store.load_candles(group["symbol"]), group["ranges"], group["symbol"]),
+                        "cells": [group["count"], f'{float(top["rh"]):g}', f'{float(top["rl"]):g}',
+                                  stamp(top["start_ms"]), stamp(top["detected_ms"]),
+                                  stamp(info["latest_closed_ms"] if info else None), fresh_state],
+                    })
+                st.html(HOVER_TABLE_CSS + hover_table_html(columns, rows))
+                st.caption("Coin adının üzerine gel: mini grafik belirir; mini grafiğe ya da ada tıkla: "
+                           "coin görünümü yeni sekmede açılır.")
+            else:
+                st.info("Şu anda doğrulanmış geçerli range bulunmadı.")
 
         ended_rows = [row for row in all_ranges if row["ended_ms"] is not None][:50]
         with st.expander("Sona eren range geçmişi"):
@@ -138,7 +165,10 @@ def dashboard() -> None:
             else:
                 st.info("Kayıtlı sona eren range yok.")
 
-        symbol = st.selectbox("Grafikte incelenecek piyasa", settings.symbols, key="chart_symbol")
+        if coin_view:
+            symbol = query_symbol
+        else:
+            symbol = st.selectbox("Grafikte incelenecek piyasa", settings.symbols, key="chart_symbol")
         symbol_ranges = [row for row in all_ranges if row["symbol"] == symbol]
         options = symbol_ranges
         selected_id = st.selectbox(
@@ -153,6 +183,7 @@ def dashboard() -> None:
             first, last = candles[0].open_ms, candles[-1].close_ms
             st.caption(f"OKX 1H veri kapsamı: {stamp(first)} – {stamp(last)} TSİ. Daha eski range’ler taranmamış olabilir.")
             chart_ranges = [row for row in symbol_ranges if row["ended_ms"] is None]
+            st.link_button(f"OpenMarket'te gör: {coin_name(symbol)} ↗", openmarket_url(symbol))
             st.plotly_chart(make_chart(symbol, candles, chart_ranges, selected), width="stretch",
                             alt=f"{symbol} mumları ve doğrulanmış range sınırları")
         else:

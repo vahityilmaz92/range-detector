@@ -1,0 +1,167 @@
+"""Panel için saf yardımcılar: coin bazında gruplama, mini grafik, HTML tablo, bağlantılar."""
+
+from __future__ import annotations
+
+import base64
+import json
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from html import escape
+from urllib.parse import quote
+
+OPENMARKET_CHART_URL = "https://openmarket.xyz/chart/"
+OPENMARKET_OKX_SWAP_VENUE = "OKEX_SWAP"
+_SYMBOL_RE = re.compile(r"^[A-Z0-9]+-USDT-SWAP$")
+
+
+def coin_name(symbol: str) -> str:
+    return symbol.split("-", 1)[0]
+
+
+def group_active_ranges(active: Iterable[dict]) -> list[dict]:
+    """Aktif range satırlarını coin başına tek kayda indirger.
+
+    Kayıt: {"symbol", "count", "latest", "ranges"}; "latest" en yüksek detected_ms'li
+    range, "ranges" detected_ms azalan. Kayıtlar en yeni tespit önce (eşitlikte sembol).
+    Girdi değiştirilmez.
+    """
+    groups: dict[str, list[dict]] = {}
+    for row in active:
+        groups.setdefault(row["symbol"], []).append(row)
+    result = []
+    for symbol, rows in groups.items():
+        ordered = sorted(rows, key=lambda item: item["detected_ms"], reverse=True)
+        result.append({"symbol": symbol, "count": len(ordered), "latest": ordered[0], "ranges": ordered})
+    result.sort(key=lambda group: (-group["latest"]["detected_ms"], group["symbol"]))
+    return result
+
+
+def panel_coin_url(symbol: str) -> str:
+    """Panel içi coin görünümü bağlantısı."""
+    return f"?symbol={quote(symbol, safe='')}&view=coin"
+
+
+def symbol_from_query(query: Mapping[str, object], symbols: Sequence[str]) -> str | None:
+    """?symbol= değeri izlenen sembollerden biriyse döndürür, değilse None."""
+    value = query.get("symbol")
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else None
+    if isinstance(value, str) and value in set(symbols):
+        return value
+    return None
+
+
+def openmarket_url(symbol: str, interval: str = "1h") -> str:
+    """OpenMarket grafiğini verilen OKX USDT perpetual sembolüyle açan derin bağlantı.
+
+    OpenMarket web uygulaması chartSymbol sorgu parametresini
+    {"v":1,"exchange":...,"symbol":...,"interval":...} JSON'u olarak okur.
+    """
+    if not _SYMBOL_RE.fullmatch(symbol):
+        raise ValueError(f"Desteklenmeyen OKX USDT perpetual sembolü: {symbol}")
+    intent = {"v": 1, "exchange": OPENMARKET_OKX_SWAP_VENUE, "symbol": symbol, "interval": interval}
+    payload = json.dumps(intent, separators=(",", ":"))
+    return f"{OPENMARKET_CHART_URL}?chartSymbol={quote(payload, safe='')}"
+
+
+HOUR_MS = 3_600_000
+_PV_W, _PV_H = 420.0, 240.0
+_PV_L, _PV_T, _PV_R, _PV_B = 46.0, 28.0, 40.0, 22.0
+
+
+def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
+    """Küçük, bağımlılıksız SVG: kapanış çizgisi + etkin range bandı, RH/RL/EQ çizgileri."""
+    title = escape(symbol or "")
+    if not candles:
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
+                f'width="{_PV_W:.0f}" height="{_PV_H:.0f}"><text x="12" y="20" fill="#94a3b8" '
+                f'font-size="12">{title} · veri yok</text></svg>')
+
+    starts = [int(r["start_ms"]) for r in ranges if r.get("start_ms") is not None]
+    window_start = (min(starts) - 24 * HOUR_MS) if starts else candles[-min(len(candles), 168)].open_ms
+    series = [c for c in candles if c.open_ms >= window_start] or candles[-1:]
+    highs = [float(c.high) for c in series] + [float(r["rh"]) for r in ranges]
+    lows = [float(c.low) for c in series] + [float(r["rl"]) for r in ranges]
+    lo, hi = min(lows), max(highs)
+    if hi <= lo:
+        hi = lo + 1.0
+    pad = (hi - lo) * 0.06
+    lo, hi = lo - pad, hi + pad
+
+    def px(i: int) -> float:
+        n = max(len(series) - 1, 1)
+        return _PV_L + (i / n) * (_PV_W - _PV_L - _PV_R)
+
+    def py(value: float) -> float:
+        return _PV_T + (hi - value) / (hi - lo) * (_PV_H - _PV_T - _PV_B)
+
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
+             f'width="{_PV_W:.0f}" height="{_PV_H:.0f}">',
+             f'<text x="10" y="17" fill="#e2e8f0" font-size="12" font-weight="600">{title} · 1H</text>']
+
+    end_x = px(len(series) - 1)
+    for r in ranges:
+        rh, rl, eq = float(r["rh"]), float(r["rl"]), float(r["eq"])
+        idx = next((i for i, c in enumerate(series) if c.open_ms >= int(r["start_ms"])), 0) \
+            if r.get("start_ms") is not None else 0
+        x0 = px(idx)
+        parts.append(f'<rect x="{x0:.1f}" y="{py(rh):.1f}" width="{max(end_x - x0, 1):.1f}" '
+                     f'height="{max(py(rl) - py(rh), 1):.1f}" fill="#38bdf8" fill-opacity="0.10"/>')
+        for value, name, color, dash in ((rh, "RH", "#f59e0b", ""), (rl, "RL", "#f59e0b", ""),
+                                         (eq, "EQ", "#94a3b8", ' stroke-dasharray="3 3"')):
+            y = py(value)
+            parts.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{end_x:.1f}" y2="{y:.1f}" '
+                         f'stroke="{color}" stroke-width="1"{dash}/>')
+            parts.append(f'<text x="{end_x + 2:.1f}" y="{y + 3:.1f}" fill="{color}" '
+                         f'font-size="10">{name}</text>')
+
+    points = " ".join(f"{px(i):.1f},{py(float(c.close)):.1f}" for i, c in enumerate(series))
+    parts.append(f'<polyline fill="none" stroke="#93c5fd" stroke-width="1.4" points="{points}"/>')
+    parts.append(f'<text x="10" y="{_PV_H - 6:.0f}" fill="#64748b" font-size="10">'
+                 f'{"–".join((str(lo), str(hi)))} ölçek · mini önizleme</text>')
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+HOVER_TABLE_CSS = """
+<style>
+.rd-range-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.rd-range-table th{text-align:left;color:#94a3b8;font-weight:600;padding:6px 8px;border-bottom:1px solid #334155;white-space:nowrap}
+.rd-range-table td{padding:6px 8px;border-bottom:1px solid #1f2937;white-space:nowrap}
+.rd-range-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.rd-coin-link{color:#60a5fa;font-weight:600;text-decoration:none}
+.rd-coin-link:hover{text-decoration:underline}
+.rd-preview{display:none}
+.rd-coin-link:hover .rd-preview{display:block;position:fixed;top:50%;right:24px;transform:translateY(-50%);z-index:9999;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.rd-preview svg{display:block}
+.rd-preview-img{display:block;border-radius:6px}
+.rd-preview-note{display:block;font-size:10px;color:#94a3b8;padding:2px 2px 0;text-align:right}
+</style>
+"""
+
+
+def hover_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
+    """Coin başına tek satırlık HTML tablo; coin adı üzerine gelince mini grafik gösterir.
+
+    rows: {"label", "href", "preview" (SVG metni), "cells" (metin hücreleri; ilk sütun Piyasa)}.
+    Önizleme <a> etiketinin İÇİNDEDİR: pencereye tıklamak da bağlantıyı açar (yeni sekme).
+    SVG, base64 data-URI <img> olarak gömülür: Streamlit'in st.html sanitizer'ı inline
+    <svg> etiketini sildiği için ham SVG kullanılamaz.
+    """
+    head = "".join(f"<th>{escape(str(col))}</th>" for col in columns)
+    body = []
+    for row in rows:
+        encoded = base64.b64encode(str(row["preview"]).encode("utf-8")).decode("ascii")
+        preview = (f'<img class="rd-preview-img" alt="" width="420" height="240" '
+                   f'src="data:image/svg+xml;base64,{encoded}">')
+        cells = "".join(f'<td class="num">{escape(str(cell))}</td>' if i else f"<td>{escape(str(cell))}</td>"
+                        for i, cell in enumerate(row["cells"]))
+        body.append(
+            '<tr><td class="rd-coin">'
+            f'<a class="rd-coin-link" href="{escape(row["href"], quote=True)}" target="_blank" rel="noopener">'
+            f'{escape(row["label"])}'
+            f'<span class="rd-preview">{preview}<span class="rd-preview-note">açmak için tıkla · yeni sekme</span></span>'
+            f'</a></td>{cells}</tr>'
+        )
+    return (f'<table class="rd-range-table"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table>')

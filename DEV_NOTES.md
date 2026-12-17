@@ -54,3 +54,4 @@ git push backup --all --tags
 | Tarih | Commit / dal | Ne yapıldı |
 |---|---|---|
 | 17 Ara 2026 | kurulum (`dev`) | Çalışma alanı, git dalları, yedek aynası, kanca, 8502 portu ayrımı |
+| 17 Ara 2026 | `feature/panel-tek-satir-hover-onizleme` | Geçerli range listesi coin başına tek satır; coin adı üzerine gelince sağda mini SVG grafik (base64 `<img>`; `st.html` inline SVG'yi siliyor); pencereye tıkla → yeni sekmede `?symbol&view=coin` coin görünümü; grafik üstü "OpenMarket'te gör" (`chartSymbol` JSON, OKEX_SWAP, 1h). 28 test; canlı hover/tıklama/yeni sekme CDP ile doğrulandı |
