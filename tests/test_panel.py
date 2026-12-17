@@ -11,6 +11,7 @@ from range_detector.panel import (
     coin_name,
     empty_state_html,
     evidence_html,
+    evidence_items,
     feedback_label,
     filter_sort_groups,
     fmt_price,
@@ -255,6 +256,39 @@ class PreviewSvgTests(unittest.TestCase):
         svg = preview_svg(self.candles(), self.ranges(), "<AVAX&Co>")
         self.assertNotIn("<AVAX&Co>", svg)
         self.assertIn("&lt;AVAX&amp;Co&gt;", svg)
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_items_cover_rules_and_values(self):
+        candles = []
+        for i in range(20):
+            price = Decimal("100")
+            candles.append(SimpleNamespace(open_ms=BASE + i * HOUR_MS, close_ms=BASE + i * HOUR_MS + HOUR_MS - 1,
+                                           open=price, high=price + 1, low=price - 1, close=price))
+        candles[2].high = Decimal("106")
+        candles[9].high = Decimal("105")
+        candles[1].low = Decimal("95")
+        candles[10].low = Decimal("95.5")
+        selected = {
+            "id": "r1", "symbol": "AVAX-USDT-SWAP", "rh": "106", "rl": "95", "eq": "100.5",
+            "start_ms": BASE + HOUR_MS, "detected_ms": BASE + 12 * HOUR_MS,
+            "first_seen_ms": BASE + 12 * HOUR_MS + 1000, "ended_ms": None, "rule_version": "1.0+test",
+            "upper_touch_ms": json.dumps([BASE + 2 * HOUR_MS, BASE + 9 * HOUR_MS]),
+            "lower_touch_ms": json.dumps([BASE + HOUR_MS, BASE + 10 * HOUR_MS]),
+        }
+        items = evidence_items(selected, candles)
+        self.assertEqual([item["rule"] for item in items],
+                         ["RNG-002", "RNG-002", "RNG-003", "RNG-003", "RNG-004", "RNG-005",
+                          "RNG-006", "RNG-007", "RNG-008", "—", "—", "—"])
+        by_label = {item["label"]: item["value"] for item in items}
+        self.assertEqual(by_label["Üst temaslar"], "15.11.2023 03:00 · 15.11.2023 10:00")
+        self.assertEqual(by_label["Üst bant"], "6 ara mum · ikinci tepe 105 · fark %0.94")
+        self.assertEqual(by_label["Alt bant"], "8 ara mum · ikinci dip 95.5 · fark %0.53")
+        self.assertEqual(by_label["Genişlik"], "%11.58 (en az %5)")
+        self.assertEqual(by_label["EQ geçişi"],
+                         "Üst temaslar arası en düşük fitil 99 · alt temaslar arası en yüksek fitil 106")
+        self.assertEqual(by_label["Sona erme"], "Geçerli")
+        self.assertEqual(by_label["Kural sürümü"], "1.0+test")
 
 
 class HtmlComponentTests(unittest.TestCase):

@@ -1,4 +1,3 @@
-import sqlite3
 import tempfile
 import unittest
 from dataclasses import replace
@@ -41,6 +40,19 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(store.connection.execute(
                     "SELECT label FROM feedback WHERE range_id='missing:TEST'"
                 ).fetchone()[0], "missed")
+            finally:
+                store.close()
+
+    def test_load_feedback_returns_newest_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(directory) / "test.sqlite3")
+            try:
+                self.assertEqual(store.load_feedback("yok"), [])
+                store.add_feedback("r1", "correct", "iyi")
+                store.add_feedback("r1", "incorrect", "aslinda degil")
+                rows = store.load_feedback("r1")
+                self.assertEqual([row["label"] for row in rows], ["incorrect", "correct"])
+                self.assertEqual(rows[0]["note"], "aslinda degil")
             finally:
                 store.close()
 

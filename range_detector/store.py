@@ -145,3 +145,11 @@ class Store:
                 "INSERT INTO feedback(range_id,label,note,created_ms) VALUES (?,?,?,?)",
                 (range_id, label, note.strip(), int(time.time() * 1000)),
             )
+
+    def load_feedback(self, range_id: str) -> list[dict]:
+        """Bir range için kayıtlı değerlendirmeleri en yeniden eskiye döndürür."""
+        rows = self.connection.execute(
+            "SELECT label, note, created_ms FROM feedback WHERE range_id=? ORDER BY created_ms DESC, id DESC",
+            (range_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]

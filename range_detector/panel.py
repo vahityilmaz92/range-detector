@@ -249,6 +249,41 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
     return "".join(parts)
 
 
+def evidence_items(selected: Mapping[str, object], candles: Sequence) -> list[dict[str, str]]:
+    """Seçili range'in kural kanıtlarını {'rule','label','value'} kayıtları olarak döndürür."""
+    upper = [int(value) for value in json.loads(str(selected["upper_touch_ms"]))]
+    lower = [int(value) for value in json.loads(str(selected["lower_touch_ms"]))]
+    by_time = {c.open_ms: index for index, c in enumerate(candles)}
+    up_first, up_second = by_time[upper[0]], by_time[upper[1]]
+    lo_first, lo_second = by_time[lower[0]], by_time[lower[1]]
+    rh, rl = float(selected["rh"]), float(selected["rl"])
+    rh_second = float(candles[up_second].high)
+    rl_second = float(candles[lo_second].low)
+    upper_diff = (rh - rh_second) / rh * 100
+    lower_diff = (rl_second - rl) / rl * 100
+    between_upper_min = min(float(c.low) for c in candles[up_first + 1:up_second])
+    between_lower_max = max(float(c.high) for c in candles[lo_first + 1:lo_second])
+    ended = selected["ended_ms"]
+    return [
+        {"rule": "RNG-002", "label": "Üst temaslar", "value": f"{ts(int(upper[0]))} · {ts(int(upper[1]))}"},
+        {"rule": "RNG-002", "label": "Üst bant",
+         "value": f"{up_second - up_first - 1} ara mum · ikinci tepe {fmt_price(rh_second)} · fark %{upper_diff:.2f}"},
+        {"rule": "RNG-003", "label": "Alt temaslar", "value": f"{ts(int(lower[0]))} · {ts(int(lower[1]))}"},
+        {"rule": "RNG-003", "label": "Alt bant",
+         "value": f"{lo_second - lo_first - 1} ara mum · ikinci dip {fmt_price(rl_second)} · fark %{lower_diff:.2f}"},
+        {"rule": "RNG-004", "label": "Range başlangıcı", "value": ts(int(selected["start_ms"]))},
+        {"rule": "RNG-005", "label": "Genişlik", "value": f"%{(rh - rl) / rl * 100:.2f} (en az %5)"},
+        {"rule": "RNG-006", "label": "EQ geçişi",
+         "value": f"Üst temaslar arası en düşük fitil {fmt_price(between_upper_min)} · "
+                  f"alt temaslar arası en yüksek fitil {fmt_price(between_lower_max)}"},
+        {"rule": "RNG-007", "label": "Oluşum", "value": "Sınır dışında 1H kapanış yok"},
+        {"rule": "RNG-008", "label": "Sona erme", "value": ts(int(ended)) if ended is not None else "Geçerli"},
+        {"rule": "—", "label": "İlk bilinebildiği an", "value": ts(int(selected["detected_ms"]))},
+        {"rule": "—", "label": "Tarayıcının ilk kaydı", "value": ts(int(selected["first_seen_ms"]))},
+        {"rule": "—", "label": "Kural sürümü", "value": str(selected["rule_version"])},
+    ]
+
+
 def hero_html(title: str, subtitle: str, chips: Sequence[tuple[str, str]]) -> str:
     """Üst başlık şeridi. chips: (güvenilir HTML içerik, ton); ton 'ok' | 'warn' | ''."""
     chips_html = "".join(
