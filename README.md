@@ -28,6 +28,7 @@ Tek tarama ve testler:
 ## Kullanım
 
 - Listede yalnızca kural sürümünün **güncel ve doğrulanmış** range’leri görünür. Veri gecikirse durum ayrıca uyarılır.
+- Panel koyu temayla açılır. Geçerli range’ler sekmesinde tabloyu coin adına göre arayabilir, sıralayabilir, durum filtresiyle (Tümü/Güncel/Gecikmiş) daraltabilir ve `CSV indir` ile dışa aktarabilirsiniz. Coin adının üzerine gelince mini grafik belirir; tıklamak yeni sekmede grafik ve kanıt görünümünü açar. `Grafik ve kanıt` sekmesi piyasa/range seçimi ile grafik, kanıt kartları ve geri bildirim formunu; `Geçmiş ve tarama` sekmesi sona eren range’leri ve tarama durumunu gösterir.
 - Piyasa ve range seçerek çizgileri, temas zamanlarını ve ilk bilinebildiği anı inceleyin. AVAX ve AAVE için kabul edilen referans çizimleri panelde açılabilir.
 - Seçilen tespiti “Doğru”, “Yanlış” veya “Emin değilim” diye etiketleyin; notunuz yerel veritabanına kaydedilir.
 - Listede olmayan bir range’i “Kaçırılan range bildir” bölümünde tarih, RH/RL ve gerekçeyle kaydedin.
