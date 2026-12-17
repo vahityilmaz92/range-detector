@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from range_detector.engine import HOUR_MS, detect_ranges
-from range_detector.store import Store
+from range_detector.store import DataRevisionError, Store
 from test_engine import BASE, bars
 
 
@@ -17,6 +17,10 @@ class StoreTests(unittest.TestCase):
                 candles = bars(BASE)
                 self.assertEqual(store.insert_candles("TEST", candles), len(candles))
                 self.assertEqual(store.insert_candles("TEST", candles), 0)
+                revised = replace(candles[0], high=candles[0].high + 1,
+                                  close=candles[0].close + 1)
+                with self.assertRaises(DataRevisionError):
+                    store.insert_candles("TEST", [revised])
                 active = next(r for r in detect_ranges("TEST", candles) if r.rh == 100 and r.rl == 95)
                 store.save_ranges([active])
                 first_seen = store.connection.execute(
@@ -33,6 +37,10 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(store.connection.execute(
                     "SELECT first_seen_ms FROM ranges WHERE id=?", (active.id,)
                 ).fetchone()[0], first_seen)
+                store.add_feedback("missing:TEST", "missed", "RH 100, RL 95")
+                self.assertEqual(store.connection.execute(
+                    "SELECT label FROM feedback WHERE range_id='missing:TEST'"
+                ).fetchone()[0], "missed")
             finally:
                 store.close()
 

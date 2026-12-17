@@ -54,10 +54,12 @@ def make_chart(symbol: str, candles: list, ranges: list[dict], selected: dict | 
         width = 2.5 if primary else 1.3
         start = dt(row["start_ms"])
         end = dt(row["ended_ms"] if row["ended_ms"] else series[-1].close_ms)
-        for value, name, dash in ((row["rh"], "RH", "solid"),
-                                  (row["rl"], "RL", "solid"),
-                                  (row["eq"], "EQ", "dot")):
-            fig.add_shape(type="line", x0=start, x1=end, y0=float(value), y1=float(value),
+        upper_start = json.loads(row["upper_touch_ms"])[0]
+        lower_start = json.loads(row["lower_touch_ms"])[0]
+        for value, name, dash, line_start in ((row["rh"], "RH", "solid", upper_start),
+                                              (row["rl"], "RL", "solid", lower_start),
+                                              (row["eq"], "EQ", "dot", max(upper_start, lower_start))):
+            fig.add_shape(type="line", x0=dt(line_start), x1=end, y0=float(value), y1=float(value),
                           line={"color": color, "width": width, "dash": dash})
             if primary:
                 fig.add_annotation(x=end, y=float(value), text=f"{name} {value}",
