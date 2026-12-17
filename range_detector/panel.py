@@ -124,6 +124,48 @@ def range_width_pct(row: Mapping[str, object]) -> float:
     return (float(row["rh"]) - rl) / rl * 100 if rl else 0.0
 
 
+def filter_sort_groups(groups: Sequence[dict], *, query: str = "", only: str | None = None,
+                       sort: str = "detected", fresh_symbols: Sequence[str] | set[str] = ()) -> list[dict]:
+    """Grupları ada göre süzer, duruma göre daraltır ve istenen anahtarla sıralar.
+
+    sort: "detected" (varsayılan) | "width" | "start" | "symbol"; only: None | "fresh" | "stale".
+    Girdi listesi değiştirilmez.
+    """
+    needle = query.strip().lower()
+    fresh = set(fresh_symbols)
+    result = [group for group in groups
+              if not needle or needle in group["symbol"].lower() or needle in coin_name(group["symbol"]).lower()]
+    if only == "fresh":
+        result = [group for group in result if group["symbol"] in fresh]
+    elif only == "stale":
+        result = [group for group in result if group["symbol"] not in fresh]
+    if sort == "width":
+        result.sort(key=lambda group: (-range_width_pct(group["latest"]), group["symbol"]))
+    elif sort == "start":
+        result.sort(key=lambda group: (-int(group["latest"]["start_ms"]), group["symbol"]))
+    elif sort == "symbol":
+        result.sort(key=lambda group: coin_name(group["symbol"]))
+    else:
+        result.sort(key=lambda group: (-int(group["latest"]["detected_ms"]), group["symbol"]))
+    return result
+
+
+def active_ranges_csv(groups: Sequence[dict], *, now_ms: int, fresh_symbols: Sequence[str] | set[str] = ()) -> str:
+    """Geçerli range gruplarını noktalı virgülle ayrılmış CSV metnine çevirir (UTF-8, BOM'suz)."""
+    fresh = set(fresh_symbols)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(CSV_COLUMNS)
+    for group in groups:
+        top = group["latest"]
+        writer.writerow([
+            group["symbol"], group["count"], fmt_price(top["rh"]), fmt_price(top["rl"]),
+            f"{range_width_pct(top):.2f}", ts(top["start_ms"]), ts(top["detected_ms"]),
+            "Güncel" if group["symbol"] in fresh else "Veri gecikmiş",
+        ])
+    return buffer.getvalue()
+
+
 def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
     """Küçük, bağımlılıksız SVG: kapanış çizgisi + etkin range bandı, RH/RL/EQ çizgileri."""
     title = escape(symbol or "")

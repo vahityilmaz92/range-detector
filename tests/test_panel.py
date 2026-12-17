@@ -7,8 +7,10 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from range_detector.panel import (
     HOVER_TABLE_CSS,
+    active_ranges_csv,
     coin_name,
     feedback_label,
+    filter_sort_groups,
     fmt_price,
     group_active_ranges,
     hover_table_html,
@@ -29,6 +31,11 @@ T0 = 1_700_000_000_000
 def r(symbol, rid, detected):
     return {"id": rid, "symbol": symbol, "detected_ms": detected, "rh": "100", "rl": "95",
             "eq": "97.5", "start_ms": detected - 10 * HOUR_MS, "ended_ms": None}
+
+
+def group(symbol, detected, start, rh, rl):
+    latest = {"symbol": symbol, "detected_ms": detected, "start_ms": start, "rh": rh, "rl": rl}
+    return {"symbol": symbol, "count": 1, "latest": latest, "ranges": [latest]}
 
 
 class GroupActiveRangesTests(unittest.TestCase):
@@ -110,6 +117,62 @@ class FormattingTests(unittest.TestCase):
         self.assertEqual(feedback_label("correct"), "Doğru")
         self.assertEqual(feedback_label("missed"), "Kaçırılan")
         self.assertEqual(feedback_label("bilinmeyen"), "bilinmeyen")
+
+
+class FilterSortTests(unittest.TestCase):
+    def raw(self):
+        return [group("AVAX-USDT-SWAP", 300, 100, "110", "100"),   # genişlik %10
+                group("SOL-USDT-SWAP", 200, 300, "105", "100"),    # genişlik %5
+                group("ADA-USDT-SWAP", 100, 200, "120", "100")]    # genişlik %20
+
+    def test_query_matches_coin_or_full_symbol_case_insensitively(self):
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(self.raw(), query="sol")], ["SOL-USDT-SWAP"])
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(self.raw(), query="avax-usdt")], ["AVAX-USDT-SWAP"])
+        self.assertEqual(filter_sort_groups(self.raw(), query="yok"), [])
+
+    def test_only_fresh_and_stale(self):
+        fresh = {"ADA-USDT-SWAP"}
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(self.raw(), only="fresh", fresh_symbols=fresh)],
+                         ["ADA-USDT-SWAP"])
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(self.raw(), only="stale", fresh_symbols=fresh)],
+                         ["AVAX-USDT-SWAP", "SOL-USDT-SWAP"])
+
+    def test_sort_width_start_and_symbol(self):
+        raw = self.raw()
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(raw, sort="width")],
+                         ["ADA-USDT-SWAP", "AVAX-USDT-SWAP", "SOL-USDT-SWAP"])
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(raw, sort="start")],
+                         ["SOL-USDT-SWAP", "ADA-USDT-SWAP", "AVAX-USDT-SWAP"])
+        self.assertEqual([g["symbol"] for g in filter_sort_groups(raw, sort="symbol")],
+                         ["ADA-USDT-SWAP", "AVAX-USDT-SWAP", "SOL-USDT-SWAP"])
+
+    def test_default_order_is_newest_detection_first(self):
+        symbols = [g["symbol"] for g in filter_sort_groups(self.raw())]
+        self.assertEqual(symbols, ["AVAX-USDT-SWAP", "SOL-USDT-SWAP", "ADA-USDT-SWAP"])
+
+    def test_input_list_is_not_mutated(self):
+        raw = self.raw()
+        filter_sort_groups(raw, sort="width")
+        self.assertEqual([g["symbol"] for g in raw], ["AVAX-USDT-SWAP", "SOL-USDT-SWAP", "ADA-USDT-SWAP"])
+
+
+class CsvTests(unittest.TestCase):
+    def test_header_and_row_values(self):
+        groups = group_active_ranges([r("AVAX-USDT-SWAP", "a1", BASE + 10 * HOUR_MS),
+                                      r("SOL-USDT-SWAP", "s1", BASE + 5 * HOUR_MS)])
+        text = active_ranges_csv(groups, now_ms=BASE + 20 * HOUR_MS, fresh_symbols={"AVAX-USDT-SWAP"})
+        lines = text.splitlines()
+        self.assertEqual(lines[0], "Sembol;Range sayısı;RH;RL;Genişlik %;Başlangıç (TSİ);Tespit (TSİ);Durum")
+        avax = lines[1].split(";")
+        self.assertEqual(avax[0], "AVAX-USDT-SWAP")
+        self.assertEqual(avax[1], "1")
+        self.assertEqual(avax[4], "5.26")
+        self.assertEqual(avax[-1], "Güncel")
+        self.assertEqual(lines[2].split(";")[-1], "Veri gecikmiş")
+
+    def test_only_header_when_groups_empty(self):
+        self.assertEqual(active_ranges_csv([], now_ms=BASE), "Sembol;Range sayısı;RH;RL;Genişlik %;"
+                                                              "Başlangıç (TSİ);Tespit (TSİ);Durum\r\n")
 
 
 class PreviewSvgTests(unittest.TestCase):
