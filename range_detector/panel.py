@@ -66,7 +66,7 @@ def openmarket_url(symbol: str, interval: str = "1h") -> str:
 
 HOUR_MS = 3_600_000
 _PV_W, _PV_H = 420.0, 240.0
-_PV_L, _PV_T, _PV_R, _PV_B = 46.0, 28.0, 10.0, 22.0
+_PV_L, _PV_T, _PV_R, _PV_B = 46.0, 28.0, 40.0, 22.0
 
 
 def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
