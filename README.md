@@ -42,7 +42,7 @@ Veriler ve olay geçmişi `data/range_detector.sqlite3`, tarayıcı çıktısı 
 
 ## Bulut sayfası (salt okunur)
 
-- Adres: `https://<OWNER>.github.io/range-detector/` (`<OWNER>` GitHub kullanıcı adıyla değiştirilir).
+- Adres: `https://vahityilmaz92.github.io/range-detector/`
 - Veri GitHub Actions ile 15 dakikada bir OKX’ten taranır ve statik sayfaya işlenir; bu bilgisayar kapalıyken de sayfa açılır ve “Son tarama” damgasını günceller. Sayfa, `scripts/build_site.py --out site` ile yerelde de üretilebilir (`site/` git dışıdır).
 - Sayfa **salt okunurdur**: yalnızca geçerli range tablosu, RH/RL/EQ çizgileri ve mum grafiği bulunur. Geri bildirim ve kaçırılan range formları yalnızca yerel paneldedir.
 - Depo public’tir (GitHub Pages ücretsiz planı için); kodda gizli bilgi, API anahtarı veya hesap erişimi yoktur, `data/`, `.venv/` ve secrets git dışında tutulur.
