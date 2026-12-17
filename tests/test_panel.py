@@ -257,6 +257,11 @@ class PreviewSvgTests(unittest.TestCase):
         self.assertNotIn("<AVAX&Co>", svg)
         self.assertIn("&lt;AVAX&amp;Co&gt;", svg)
 
+    def test_light_theme_uses_light_palette(self):
+        svg = preview_svg(self.candles(), self.ranges(), "AVAX", theme="light")
+        self.assertIn("#0284C7", svg)
+        self.assertNotIn("#38BDF8", svg)
+
 
 class EvidenceTests(unittest.TestCase):
     def test_items_cover_rules_and_values(self):

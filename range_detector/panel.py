@@ -195,12 +195,13 @@ def range_option_label(row: Mapping[str, object]) -> str:
     return f'RH {fmt_price(row["rh"])} · RL {fmt_price(row["rl"])} · {dt(int(row["start_ms"])).strftime("%d.%m")}'
 
 
-def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
+def preview_svg(candles, ranges: Sequence[dict], symbol: str, theme: str | None = "dark") -> str:
     """Küçük, bağımlılıksız SVG: kapanış çizgisi + etkin range bandı, RH/RL/EQ çizgileri."""
+    t = theme_tokens(theme)
     title = escape(symbol or "")
     if not candles:
         return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
-                f'width="{_PV_W:.0f}" height="{_PV_H:.0f}"><text x="12" y="20" fill="#94a3b8" '
+                f'width="{_PV_W:.0f}" height="{_PV_H:.0f}"><text x="12" y="20" fill="{t["muted"]}" '
                 f'font-size="12">{title} · veri yok</text></svg>')
 
     starts = [int(r["start_ms"]) for r in ranges if r.get("start_ms") is not None]
@@ -223,7 +224,7 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
 
     parts = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {_PV_W:.0f} {_PV_H:.0f}" '
              f'width="{_PV_W:.0f}" height="{_PV_H:.0f}">',
-             f'<text x="10" y="17" fill="#e2e8f0" font-size="12" font-weight="600">{title} · 1H</text>']
+             f'<text x="10" y="17" fill="{t["text"]}" font-size="12" font-weight="600">{title} · 1H</text>']
 
     end_x = px(len(series) - 1)
     for r in ranges:
@@ -232,9 +233,9 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
             if r.get("start_ms") is not None else 0
         x0 = px(idx)
         parts.append(f'<rect x="{x0:.1f}" y="{py(rh):.1f}" width="{max(end_x - x0, 1):.1f}" '
-                     f'height="{max(py(rl) - py(rh), 1):.1f}" fill="#38bdf8" fill-opacity="0.10"/>')
-        for value, name, color, dash in ((rh, "RH", "#f59e0b", ""), (rl, "RL", "#f59e0b", ""),
-                                         (eq, "EQ", "#94a3b8", ' stroke-dasharray="3 3"')):
+                     f'height="{max(py(rl) - py(rh), 1):.1f}" fill="{t["accent"]}" fill-opacity="0.12"/>')
+        for value, name, color, dash in ((rh, "RH", t["warn"], ""), (rl, "RL", t["warn"], ""),
+                                         (eq, "EQ", t["eq"], ' stroke-dasharray="3 3"')):
             y = py(value)
             parts.append(f'<line x1="{x0:.1f}" y1="{y:.1f}" x2="{end_x:.1f}" y2="{y:.1f}" '
                          f'stroke="{color}" stroke-width="1"{dash}/>')
@@ -242,9 +243,9 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
                          f'font-size="10">{name}</text>')
 
     points = " ".join(f"{px(i):.1f},{py(float(c.close)):.1f}" for i, c in enumerate(series))
-    parts.append(f'<polyline fill="none" stroke="#93c5fd" stroke-width="1.4" points="{points}"/>')
-    parts.append(f'<text x="10" y="{_PV_H - 6:.0f}" fill="#64748b" font-size="10">'
-                 f'{"–".join((str(lo), str(hi)))} ölçek · mini önizleme</text>')
+    parts.append(f'<polyline fill="none" stroke="{t["accent"]}" stroke-width="1.4" points="{points}"/>')
+    parts.append(f'<text x="10" y="{_PV_H - 6:.0f}" fill="{t["muted"]}" font-size="10">'
+                 f'{fmt_price(lo)} – {fmt_price(hi)} ölçek · mini önizleme</text>')
     parts.append("</svg>")
     return "".join(parts)
 
