@@ -189,3 +189,14 @@ Kullanıcı kurallarını henüz sunmadıysa kısaca kapsamı teyit et ve tek an
 > Bu çalışmada yalnızca range tespiti ve canlı tarayıcı üzerinde ilerleyeceğiz. Senin range tanımını esas alacağım; eksik veya çelişkili noktaları ve geliştirme önerilerimi ayrıca belirteceğim. Bir fiyat hareketini geçerli bir range olarak kabul etmen için ilk olarak hangi koşulları arıyorsun? Dilersen doğrudan kendi kurallarını anlatabilir veya örnek bir grafik paylaşabilirsin.
 
 Kurallar veya grafikler zaten verilmişse onları incele; ilk çözülmemiş önemli konuyu sor. Önce strateji tanımını netleştir, teknik mimari ayrıntılarıyla başlama.
+
+## 13. Geliştirme çalışma alanı (ev bilgisayarı)
+
+Ayrıntılı komutlar ve günlük `DEV_NOTES.md` içindedir.
+
+- Geliştirme kopyası ayrı klasördür: `C:\Users\vahit\dev\range-detector`; orijinal OneDrive klasörüne dokunulmaz.
+- `main` orijinalin aynasıdır, `dev` çalışma dalıdır; işler `feature/<ad>` dalında yapılır ve `dev`e birleştirilir. Yedek aynası `backup` remote'undadır (`git push backup --all --tags`).
+- Her commit öncesi `.githooks/pre-commit` birim testlerini koşar (`check.cmd` aynı işi elle yapar); kural değişiklikleri aynı commit'te testi de günceller.
+- Geliştirme paneli `START_DEV.cmd` ile 8502 portunda açılır; orijinal panel 8501'i kullanır (`RANGE_DETECTOR_PORT`).
+- `.venv` burada yeniden kurulmuştur (Python 3.12); kopyalanmaz, `data/` git dışıdır.
+- AÇIK kararlar (EX-001, EX-007) ve kapsam sınırı (emir/sinyal yok) burada da geçerlidir.

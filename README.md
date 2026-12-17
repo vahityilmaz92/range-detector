@@ -6,6 +6,8 @@
 
 En kolayı `START_WINDOWS.cmd` dosyasını çift tıklamaktır: bozuk veya başka bilgisayardan kopyalanmış `.venv` klasörünü silip yeniden kurar, sonra paneli açar. Python 3.12 veya üstü yeterlidir (3.14 ile test edildi; `.venv` klasörünü asla başka bilgisayardan kopyalamayın).
 
+Geliştirme kopyasında `START_DEV.cmd` paneli 8502 portunda açar; orijinal panel 8501'i kullanır. Port `RANGE_DETECTOR_PORT` ortam değişkeniyle değişir. Git akışı, geri alma ve kurallar için `DEV_NOTES.md` dosyasına bakın.
+
 Elle kurulum:
 
 ```powershell

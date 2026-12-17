@@ -41,5 +41,6 @@ if (-not (Test-Venv $python)) {
     if (-not (Test-Venv $python)) { throw 'Kurulan sanal ortam dogrulanamadi.' }
 }
 
-Write-Host 'Panel: http://127.0.0.1:8501'
+$port = if ($env:RANGE_DETECTOR_PORT) { $env:RANGE_DETECTOR_PORT } else { '8501' }
+Write-Host "Panel: http://127.0.0.1:$port"
 & $python run.py

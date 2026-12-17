@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -17,10 +18,11 @@ def main() -> None:
         [sys.executable, "-m", "range_detector.scanner"], cwd=ROOT,
         stdout=log, stderr=subprocess.STDOUT,
     )
+    port = os.environ.get("RANGE_DETECTOR_PORT", "8501")
     try:
         subprocess.run(
             [sys.executable, "-m", "streamlit", "run", "app.py",
-             "--server.address", "127.0.0.1", "--server.port", "8501",
+             "--server.address", "127.0.0.1", "--server.port", port,
              "--server.headless", "true", "--browser.gatherUsageStats", "false"],
             cwd=ROOT, check=False,
         )

@@ -1,6 +1,12 @@
 .venv/
+.venv*/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .streamlit/secrets.toml
 data/
+# gelistirme artiklari
+*.bundle
+*.bak
+.vscode/
+.idea/

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Commit oncesi hizli kontrol: birim testleri (yaklasik 0.1 sn).
+cd "$(dirname "$0")/.." || exit 1
+PY=".venv/Scripts/python.exe"
+if [ -x "$PY" ]; then
+  if ! "$PY" -m unittest discover -s tests -q; then
+    echo "[pre-commit] Testler basarisiz - commit iptal." >&2
+    echo "[pre-commit] Bilincli atlamak icin: git commit --no-verify" >&2
+    exit 1
+  fi
+else
+  echo "[pre-commit] .venv yok, testler atlandi (START_WINDOWS.cmd ile kurun)."
+fi
