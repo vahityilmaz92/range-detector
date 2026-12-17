@@ -69,7 +69,7 @@ def build_chart(symbol: str, candles: Sequence, ranges: Sequence[dict], selected
                                 "line": {"color": t["bg"], "width": 1}},
                         hovertemplate="%{x}<extra></extra>", showlegend=False))
     fig.update_layout(
-        height=640, margin={"l": 8, "r": 88, "t": 20, "b": 28},
+        height=640, margin={"l": 8, "r": 88, "t": 20, "b": 50},
         paper_bgcolor=t["bg"], plot_bgcolor=t["bg"],
         font={"color": t["text"], "size": 12},
         xaxis={"gridcolor": t["border"], "linecolor": t["border"], "zeroline": False,

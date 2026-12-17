@@ -78,6 +78,7 @@ def panel_css(theme: str | None = "dark") -> str:
 .rd-range-table tbody tr:last-child td{{border-bottom:none}}
 .rd-range-table tbody tr:hover td{{background:var(--rd-surface-2)}}
 .rd-range-table td.num{{text-align:right;font-variant-numeric:tabular-nums}}
+.rd-range-table th.num{{text-align:right}}
 .rd-coin-link{{display:inline-flex;align-items:center;gap:9px;color:var(--rd-text);font-weight:600;text-decoration:none}}
 .rd-coin-link:hover{{color:var(--rd-accent)}}
 .rd-coin-badge{{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none;

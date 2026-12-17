@@ -333,7 +333,11 @@ def range_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
     SVG, base64 data-URI <img> olarak gömülür: Streamlit'in st.html sanitizer'ı inline
     <svg> etiketini sildiği için ham SVG kullanılamaz.
     """
-    head = "".join(f"<th>{escape(str(col))}</th>" for col in columns)
+    head = "".join(
+        f'<th class="num">{escape(str(col))}</th>' if 0 < index < len(columns) - 1
+        else f"<th>{escape(str(col))}</th>"
+        for index, col in enumerate(columns)
+    )
     body = []
     for row in rows:
         encoded = base64.b64encode(str(row["preview"]).encode("utf-8")).decode("ascii")

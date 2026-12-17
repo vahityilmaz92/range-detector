@@ -359,6 +359,8 @@ class RangeTableTests(unittest.TestCase):
         self.assertLess(first_href, preview)
         self.assertLess(preview, anchor_end)
         self.assertIn("Durum", html)
+        self.assertIn('<th>Piyasa</th>', html)
+        self.assertIn('<th class="num">RH</th>', html)
 
     def test_cells_label_and_badge_are_escaped(self):
         html = range_table_html(["Piyasa", "Durum"], self.rows())

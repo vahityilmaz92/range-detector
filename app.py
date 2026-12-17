@@ -283,7 +283,14 @@ def render_coin_view(store: Store, settings, all_ranges: list[dict], symbol: str
 
 @st.fragment(run_every="30s")
 def dashboard() -> None:
-    theme = st.context.theme.type or "dark"
+    # İlk yüklemede istemci teması raporlanmadan st.context.theme.type "light" dönüyor;
+    # Streamlit teması config.toml'da koyu olduğundan ilk çizim koyu alınır, sonra istemcinin
+    # bildirdiği tema izlenir.
+    if st.session_state.get("_theme_ready"):
+        theme = st.context.theme.type or "dark"
+    else:
+        theme = "dark"
+        st.session_state["_theme_ready"] = True
     st.html(panel_css(theme))
     settings = load_settings()
     store = Store(DB_PATH)
