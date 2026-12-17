@@ -120,3 +120,41 @@ def preview_svg(candles, ranges: Sequence[dict], symbol: str) -> str:
                  f'{"–".join((str(lo), str(hi)))} ölçek · mini önizleme</text>')
     parts.append("</svg>")
     return "".join(parts)
+
+
+HOVER_TABLE_CSS = """
+<style>
+.rd-range-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.rd-range-table th{text-align:left;color:#94a3b8;font-weight:600;padding:6px 8px;border-bottom:1px solid #334155;white-space:nowrap}
+.rd-range-table td{padding:6px 8px;border-bottom:1px solid #1f2937;white-space:nowrap}
+.rd-range-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.rd-coin-link{color:#60a5fa;font-weight:600;text-decoration:none}
+.rd-coin-link:hover{text-decoration:underline}
+.rd-preview{display:none}
+.rd-coin-link:hover .rd-preview{display:block;position:fixed;top:50%;right:24px;transform:translateY(-50%);z-index:9999;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.rd-preview svg{display:block}
+.rd-preview-note{display:block;font-size:10px;color:#94a3b8;padding:2px 2px 0;text-align:right}
+</style>
+"""
+
+
+def hover_table_html(columns: Sequence[str], rows: Sequence[dict]) -> str:
+    """Coin başına tek satırlık HTML tablo; coin adı üzerine gelince mini grafik gösterir.
+
+    rows: {"label", "href", "preview" (SVG metni), "cells" (metin hücreleri; ilk sütun Piyasa)}.
+    Önizleme <a> etiketinin İÇİNDEDİR: pencereye tıklamak da bağlantıyı açar (yeni sekme).
+    """
+    head = "".join(f"<th>{escape(str(col))}</th>" for col in columns)
+    body = []
+    for row in rows:
+        cells = "".join(f'<td class="num">{escape(str(cell))}</td>' if i else f"<td>{escape(str(cell))}</td>"
+                        for i, cell in enumerate(row["cells"]))
+        body.append(
+            '<tr><td class="rd-coin">'
+            f'<a class="rd-coin-link" href="{escape(row["href"], quote=True)}" target="_blank" rel="noopener">'
+            f'{escape(row["label"])}'
+            f'<span class="rd-preview">{row["preview"]}<span class="rd-preview-note">açmak için tıkla · yeni sekme</span></span>'
+            f'</a></td>{cells}</tr>'
+        )
+    return (f'<table class="rd-range-table"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table>')

@@ -6,8 +6,10 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, unquote, urlparse
 
 from range_detector.panel import (
+    HOVER_TABLE_CSS,
     coin_name,
     group_active_ranges,
+    hover_table_html,
     openmarket_url,
     panel_coin_url,
     preview_svg,
@@ -108,3 +110,38 @@ class PreviewSvgTests(unittest.TestCase):
         svg = preview_svg(self.candles(), self.ranges(), "<AVAX&Co>")
         self.assertNotIn("<AVAX&Co>", svg)
         self.assertIn("&lt;AVAX&amp;Co&gt;", svg)
+
+
+class HoverTableTests(unittest.TestCase):
+    def rows(self):
+        return [
+            {"label": "AVAX", "href": "?symbol=AVAX-USDT-SWAP&view=coin",
+             "preview": '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+             "cells": ["1", "5.60", "5.10", "10.12.2026 00:00", "12.12.2026 00:00", "17.12.2026 22:00", "Güncel"]},
+            {"label": "<b>X&Y</b>", "href": "?symbol=X-USDT-SWAP&view=coin", "preview": "<svg></svg>",
+             "cells": ["2", "1", "1", "-", "-", "-", "Veri gecikmiş"]},
+        ]
+
+    def test_table_has_one_row_per_coin_and_hover_anchor(self):
+        html = hover_table_html(["Piyasa", "Range", "RH", "RL", "Başlangıç (TSİ)", "Tespit (TSİ)", "Son veri (TSİ)", "Durum"], self.rows())
+        self.assertEqual(html.count("<tr>") if "<tr>" in html else html.count("<tr"), 3)
+        self.assertEqual(html.count('target="_blank"'), 2)
+        self.assertEqual(html.count('class="rd-preview"'), 2)
+        first_href = html.index("?symbol=AVAX-USDT-SWAP&amp;view=coin")
+        preview = html.index('class="rd-preview"')
+        anchor_end = html.index("</a>")
+        self.assertLess(first_href, preview)
+        self.assertLess(preview, anchor_end)          # önizleme <a> içinde → tıklama yeni sekme açar
+        self.assertIn("Başlangıç (TSİ)", html)         # başlık satırı
+        self.assertEqual(html.count("Set-Cookie"), 0)
+
+    def test_cells_and_label_are_escaped(self):
+        html = hover_table_html(["Piyasa"], self.rows())
+        self.assertIn("&lt;b&gt;X&amp;Y&lt;/b&gt;", html)
+        self.assertNotIn("<b>X&Y</b>", html)
+        self.assertIn("Veri gecikmiş", html)
+
+    def test_css_makes_preview_appear_on_hover_only(self):
+        self.assertIn(".rd-preview{display:none}", HOVER_TABLE_CSS.replace(" ", ""))
+        self.assertIn(".rd-coin-link:hover .rd-preview", HOVER_TABLE_CSS)
+        self.assertIn("position:fixed", HOVER_TABLE_CSS)
